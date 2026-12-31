@@ -1,9 +1,9 @@
 import { createClient } from "@supabase/supabase-js";
+import { requireSupabasePublishableKey, resolveSupabaseUrl } from "@shared/supabaseUrl";
 
-// This key is specifically Supabase's browser-safe publishable key (not the anon secret or service-role key).
-// It is intentionally public; all access still depends on Supabase Auth and row-level security.
-export const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL ?? "https://yznnkqeceujobzvzasqa.supabase.co";
-export const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? "sb_publishable_P-BewJYEomwSL3echiXIQg_V2KcewU8";
+const localOnly = import.meta.env.VITE_FAITHSCROLL_LOCAL_ONLY === "1";
+export const SUPABASE_URL = resolveSupabaseUrl(import.meta.env.VITE_SUPABASE_URL, localOnly);
+export const SUPABASE_PUBLISHABLE_KEY = requireSupabasePublishableKey(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY);
 export const FAITHSCROLL_API = `${SUPABASE_URL}/functions/v1/api`;
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {

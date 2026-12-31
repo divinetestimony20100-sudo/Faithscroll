@@ -1,10 +1,11 @@
 import "react-native-url-polyfill/auto";
 import { createClient, type SupportedStorage } from "@supabase/supabase-js";
 import * as SecureStore from "expo-secure-store";
+import { requireSupabasePublishableKey, resolveSupabaseUrl } from "../../../shared/supabaseUrl";
 
-export const SUPABASE_URL = "https://yznnkqeceujobzvzasqa.supabase.co";
-// Supabase publishable key only; never place service-role or secret keys in a client app.
-export const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_P-BewJYEomwSL3echiXIQg_V2KcewU8";
+const localOnly = process.env.EXPO_PUBLIC_FAITHSCROLL_LOCAL_ONLY === "1";
+export const SUPABASE_URL = resolveSupabaseUrl(process.env.EXPO_PUBLIC_SUPABASE_URL, localOnly);
+export const SUPABASE_PUBLISHABLE_KEY = requireSupabasePublishableKey(process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
 export const FAITHSCROLL_API = `${SUPABASE_URL}/functions/v1/api`;
 const CHUNK_SIZE = 1800;
 const storage: SupportedStorage = {

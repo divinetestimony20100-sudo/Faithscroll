@@ -1,0 +1,39 @@
+{
+  "purpose": "Synthetic Story media fixtures for local-only testing. No real people, recordings, or user data.",
+  "duration_seconds": 2,
+  "files": [
+    {
+      "file": "synthetic-tone-440hz.wav",
+      "mime_type": "audio/wav",
+      "description": "Mono 44.1 kHz, 16-bit, 440 Hz sine wave.",
+      "bytes": 176444,
+      "sha256": "af25254cfd12c427cd08f8f7aa9f441733dd7cef33f387e5d3a01a756f561fcb"
+    },
+    {
+      "file": "synthetic-test-pattern.mp4",
+      "mime_type": "video/mp4",
+      "description": "Synthetic test-pattern video with an embedded 660 Hz sine tone.",
+      "bytes": 266043,
+      "sha256": "2b3421e6fea86455b5c184221f3b7edc945baa03d1ee89f24327185b3709855f"
+    }
+  ],
+  "synthetic_identities": [
+    {
+      "label": "story-owner-a",
+      "email": "story-owner-a@example.invalid"
+    },
+    {
+      "label": "story-viewer-b",
+      "email": "story-viewer-b@example.invalid"
+    },
+    {
+      "label": "story-reviewer-c",
+      "email": "story-reviewer-c@example.invalid"
+    }
+  ],
+  "legal_controls": {
+    "legal_status": "hold",
+    "official_story_publication": "disabled",
+    "seeded_accounts": false
+  }
+}
