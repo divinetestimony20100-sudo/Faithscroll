@@ -1,6 +1,8 @@
 import "dotenv/config";
+import "./sentry";
 import express from "express";
 import { createServer } from "http";
+import * as Sentry from "@sentry/node";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { registerOAuthRoutes } from "./oauth";
 import { publicPlatformScript } from "./publicConfig";
@@ -27,6 +29,7 @@ async function startServer() {
       createContext,
     })
   );
+  Sentry.setupExpressErrorHandler(app);
   // development mode uses Vite, production mode uses static files
   if (process.env.NODE_ENV === "development") {
     await setupVite(app, server);

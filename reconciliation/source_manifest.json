@@ -1,0 +1,48 @@
+{
+  "candidate_worktree": "/home/ubuntu/faithscroll_reconciliation_candidate",
+  "candidate_branch": "reconciliation/2026-12-28",
+  "active_phase_b_base_commit": "7cfa82971c035aa8dfa209580cfcf141b82b0bd5",
+  "phase_a_base_commit": "b0aea849778415d16c4bd6d61bd192daa48b027f",
+  "phase_a_working_api_sha256": "2aafc5e531f6ac2798b38f4b070d575ba15a4865ea7f8d30d1695ef0848565ff",
+  "phase_b_working_api_sha256": "d4e329168038ec9c70464b96e2ea25e4fc08102cb72f702d44462d2a428da6a5",
+  "migration_sequence": [
+    {
+      "name": "0001_foundation_identity_audit.sql",
+      "sha256": "f3404a06e2797fe3cac90f34b0740132168de0ea3a4a6c5395e51f7ae561f73f",
+      "bytes": 5832
+    },
+    {
+      "name": "0002_governance_legal_hold.sql",
+      "sha256": "57a096037eb931bde5166f558e2c041d93330279bcdf516417c849ea5c253f4f",
+      "bytes": 13111
+    },
+    {
+      "name": "0003_api_rpcs_storage.sql",
+      "sha256": "abc898fe8fb74e23d89cacb394adc74758bd23b0e9ea1438292ddcc4b9c38d09",
+      "bytes": 7777
+    },
+    {
+      "name": "0004_security_linter_fixes.sql",
+      "sha256": "1594bfc4f5d884c23001c29dae6db892bcdcfbd6d6a56b0547466bec59e2db4c",
+      "bytes": 4551
+    },
+    {
+      "name": "0005_content_feed_media.sql",
+      "sha256": "04e0083780c768b2b70ee16357f20d9e07ca4c10d665b0168356e29772b4d7eb",
+      "bytes": 5208
+    },
+    {
+      "name": "0006_owner_aal2_and_authorisation_fixes.sql",
+      "sha256": "112082dc6e1b4c8dc7706cfdf1738653a6a315f8588afb285fd1fe795bde13fc",
+      "bytes": 3953
+    },
+    {
+      "name": "0007_profile_privacy_relationships.sql",
+      "sha256": "d17a5b9749937aa9b309605ecd61710d5c9d2398bf80778e6339e847565d35a8",
+      "bytes": 12917,
+      "status": "candidate-only; replayed only in isolated local Supabase-compatible stack"
+    }
+  ],
+  "candidate_api_index_sha256": "c9545ec99328f13cb69375742a496470154f5f93bdf4225a76d185ce68132980",
+  "copy_policy": "Migrations 0001\u20130005 remain byte-identical to their recorded source; candidate-only 0006 and 0007 are additive candidate migrations. Migrations 0001\u20130007 were clean-replayed only in the candidate-local isolated Supabase-compatible database; no shared project was changed. Migration 0004 provenance/application status remains unverified."
+}

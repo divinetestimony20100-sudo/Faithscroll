@@ -1,36 +1,42 @@
+import { lazy, Suspense, useEffect } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/NotFound";
-import { useEffect } from "react";
 import { toast } from "sonner";
 import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { loginErrorMessage } from "./const";
 import { ThemeProvider } from "./contexts/ThemeContext";
-import Home from "./pages/Home";
+
+const Home = lazy(() => import("@/pages/Home"));
+const OwnerDashboard = lazy(() => import("@/pages/OwnerDashboard"));
+const ContentFeed = lazy(() => import("@/pages/ContentFeed"));
 
 // NOTE: About pages
-// - When the app has many pages, lazy-load them instead of importing each one above:
-//   `const Foo = lazy(() => import("./pages/Foo"))`, and wrap `<Switch>` in `<Suspense>`
-// - A page imported above is fetched on every load, and Preview requests each source file
-//   separately, so the number of requests grows with the number of pages
+// - Lazy-loaded pages are fetched only when their routes are visited
+// - Keep application route declarations synchronized with client/public/manus-routes.json
 
 function Router() {
-  // make sure to consider if you need authentication for certain routes
   return (
-    <Switch>
-      <Route path={"/"} component={Home} />
-      <Route path={"/404"} component={NotFound} />
-      {/* Final fallback route */}
-      <Route component={NotFound} />
-    </Switch>
+    <Suspense fallback={<main role="status" aria-live="polite" style={{ padding: 32 }}>Loading FaithScroll…</main>}>
+      <Switch>
+        <Route path={"/"} component={Home} />
+        <Route path={"/auth/confirmed"} component={Home} />
+        <Route path={"/auth/reset-password"} component={Home} />
+        <Route path={"/feed"} component={ContentFeed} />
+        <Route path={"/owner"} component={OwnerDashboard} />
+        <Route path={"/404"} component={NotFound} />
+        {/* Final fallback route */}
+        <Route component={NotFound} />
+      </Switch>
+    </Suspense>
   );
 }
 
 // NOTE: About Theme
 // - First choose a default theme according to your design style (dark or light bg), than change color palette in index.css
-//   to keep consistent foreground/background color across components
-// - If you want to make theme switchable, pass `switchable` ThemeProvider and use `useTheme` hook
+//   to keep consistent foreground/background color
+// - If you want theme switchable, pass `switchable` ThemeProvider and use `useTheme` hook
 
 function App() {
   useEffect(() => {
@@ -40,10 +46,7 @@ function App() {
 
   return (
     <ErrorBoundary>
-      <ThemeProvider
-        defaultTheme="light"
-        // switchable
-      >
+      <ThemeProvider defaultTheme="light">
         <TooltipProvider>
           <Toaster />
           <Router />

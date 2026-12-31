@@ -1,3 +1,4 @@
+import "./sentry";
 import { trpc } from "@/lib/trpc";
 import { COOKIE_NAME, UNAUTHED_ERR_MSG } from '@shared/const';
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -6,6 +7,7 @@ import { createRoot } from "react-dom/client";
 import superjson from "superjson";
 import App from "./App";
 import { loginError, startLogin } from "./const";
+import "./faithscroll.css";
 import "./index.css";
 
 const queryClient = new QueryClient();
