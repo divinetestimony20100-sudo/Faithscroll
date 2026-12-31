@@ -22,9 +22,11 @@ pnpm exec supabase --version
 ./scripts/local-supabase.sh install
 ./scripts/local-supabase.sh net-create
 ./scripts/local-supabase.sh start
+./scripts/local-supabase.sh write-env
+./scripts/local-supabase.sh stop
+./scripts/local-supabase.sh start
 ./scripts/local-supabase.sh status
 ./scripts/local-supabase.sh reset
-./scripts/local-supabase.sh write-env
 ```
 
 The version command should report `3.8.0`. Dependency installation and `local-supabase.sh install` may download the lockfile-pinned packages and checksummed Supabase runtime artifacts. These are setup-time downloads. They do not start Supabase or access a FaithScroll hosted project. The artifact install is deliberately separate from the runtime namespace because it needs access to the public artifact sources.
@@ -35,9 +37,11 @@ The version command should report `3.8.0`. Dependency installation and `local-su
 
 ## Local app environment files
 
-`write-env` creates `.env.local` at the repository root and `mobile_app/.env.local`. It only accepts an HTTP loopback project origin and a browser-safe publishable key. It writes the `VITE_*` web variables and `EXPO_PUBLIC_*` Expo variables, including an explicit local-only flag. Both files are mode `600` and ignored by Git. The generator refuses to overwrite an existing file unless it has its own generated-file marker.
+`write-env` creates `.env.local` at the repository root, `mobile_app/.env.local`, and `backend/supabase/functions/.env`. It only accepts an HTTP loopback project origin and a browser-safe publishable key. The two app files receive `VITE_*`/`EXPO_PUBLIC_*` values and explicit local-only flags; the Functions file contains only `ALLOWED_ORIGINS=http://127.0.0.1:3000`. All three files are mode `600`, ignored by Git, and protected by a generated-file marker. The generator refuses to overwrite any non-generated file.
 
-Neither file contains a service-role key or Supabase secret key. Do not copy keys from the CLI status output into an app env file. Do not commit either `.env.local` file.
+None of the three files contains a service-role key or Supabase secret key. Do not copy keys from CLI status output into an app env file. Do not commit any of these private env files. Restart the local stack after creating or changing the Functions env file so the Edge Runtime reloads the CORS allowlist.
+
+When `ALLOWED_ORIGINS` is explicitly configured, it is authoritative: the legacy preview-origin fallback is not added, and wildcard matching is not accepted. The verified local preflight returns `204` and allows only `http://127.0.0.1:3000`.
 
 Web and Expo now require explicit URL and publishable-key environment values. There is no shared-project or hosted fallback. When the local-only flag is set, the shared URL validator accepts only HTTP origins on `127.0.0.1`, `localhost`, or `::1`. It rejects a missing or malformed URL and URLs with credentials, a path, query, or fragment. `server/supabase_url.test.ts` covers these cases.
 
@@ -69,31 +73,52 @@ Run checks from the repository root through the namespace wrapper:
 
 For DB-backed future tests, start the stack, run `reset`, create only synthetic local Auth identities, and keep all API and Storage requests inside the namespace. A clean reset keeps the legal status on hold and the Stories feature disabled according to the repository's migrations and prior local verification. Do not alter legal controls or enable official publication as part of setup.
 
-## Deferred browser and Expo work
+## Browser Story verification and Expo limitations
 
-**Story video/audio browser and Expo verification was not started during environment preparation.** The prior verification report records synthetic Stories/Highlights API and Storage checks, but explicitly leaves Story video/audio upload and playback untested. Those earlier checks are historical evidence, not results of this setup task.
+**Real browser Story media verification completed on 2026-12-31** in the isolated, no-egress local stack. To reproduce it, use three terminals after `reset` and `write-env`. First serve the local API Function, which reads the explicit loopback CORS allowlist:
 
-Chromium is present on the current host, but the repository has no Playwright or Puppeteer package. Any later browser test must run its browser process inside the same network namespace as the app and local stack. The application server listens on port 3000 by default; a later test can start it with `./scripts/local-supabase.sh run pnpm dev` and use Chromium from another process in the same namespace at `http://127.0.0.1:3000`. Do not launch that server or browser as part of setup. Add or select a pinned browser test harness before running interactive Story checks, capture only sanitized test output, and verify that the local Auth, API, and Storage endpoints were used.
+```bash
+./scripts/local-supabase.sh run ./node_modules/.bin/supabase --workdir backend functions serve api --no-verify-jwt --env-file backend/supabase/functions/.env
+```
 
-Expo TypeScript checking is available through the command above. Android SDK, `adb`, emulator, and `sdkmanager` are not installed in the audited environment. The configured local Supabase URL uses loopback inside the namespace; Android emulator loopback points to the emulator, not this namespace. Native Expo Story verification therefore needs a separately reviewed, isolated device/emulator bridge that exposes only the required local endpoints and blocks other egress. Do not use Expo tunnel mode or change the Expo URL to a hosted project. Expo web behavior, if later used, does not establish native Android video/audio behavior.
+`--no-verify-jwt` disables only the local Edge gateway's duplicate JWT check; the API Function still authenticates users and enforces its authorization rules. Keep this command, the web server, and the browser harness inside the no-egress namespace.
 
-The existing Story work remains subject to the legal hold. Synthetic users and media only; official publication stays disabled. No browser or Expo video/audio verification should start until separately authorized.
+In a second terminal, start the web server in the namespace:
+
+```bash
+./scripts/local-supabase.sh run pnpm dev:static
+```
+
+In a third terminal, run the pinned Playwright Core harness with system Chromium inside that same namespace:
+
+```bash
+./scripts/local-supabase.sh run node scripts/verify-story-media-browser.mjs
+```
+
+The harness fails closed unless it sees only the loopback interface and no IPv4/IPv6 default route; validates the local stack URL and mode-600 app env file; uses only reserved-domain synthetic test accounts and the committed MP4/WAV fixtures; obtains local service credentials in memory without printing or persisting them; and restores the Stories flag, test identities, invites, rows, and Storage objects in `finally`. Chromium aborts non-loopback requests and `/__manus__/logs` requests. Do not run it from the host network, through an external browser service, or through a tunnel.
+
+Verified browser outcomes: actual signed `PUT` uploads for the synthetic MP4 and WAV; server completion validated exact byte size, MIME type, and file signature; Chromium loaded metadata and played both media files to their `ended` events; the private `media` bucket denied unsigned access; signed-read token claims had a remaining TTL no greater than the configured 300-second maximum; another synthetic test account could not read the owner's draft; the draft was absent from feed and Highlights; the owner created and listed a Highlight collection; adding an unapproved draft as a Highlight item returned `404`; the test account submitted its synthetic Story to moderation (`202 pending_review`) while legal hold stayed active; official Story creation remained disabled and `publication_allowed` remained false; local CORS allowed the loopback web origin and denied the hardcoded remote preview origin. No non-loopback browser requests were made, and the debug collector was blocked.
+
+The legal hold remained active throughout. The local Stories feature flag was enabled only in the disposable database, restored to `false`, and teardown was independently verified: zero synthetic Auth users, test profiles, test invites, invite uses, Stories, Story assets, Highlights/items, or staging media objects remained. No Story was approved or rejected or officially published; legal status and publication authorization remained unchanged.
+
+Limits of this evidence: the synthetic Story reached `pending_review` but was not approved, and no expired Story was manufactured. Therefore wall-clock expiry of a published Story and adding/playing active or expired approved Stories inside a Highlight were not browser-tested; mocked Story API tests do confirm expired content is not signed. Native Expo video/audio playback remains unverified. Android SDK, `adb`, emulator, and `sdkmanager` are not installed in this environment, and no isolated device/emulator bridge exists. Expo TypeScript checks do not prove native playback. Do not use Expo tunnel mode or a hosted URL. None of these local checks establish legal clearance, hosted behavior, or production readiness.
 
 ## Current setup check results
 
 On 2026-12-31, this repository completed the following checks inside the egress-blocked namespace:
 
 - Endpoint configuration tests: 12 passed.
-- Full Vitest suite: 21 files and 242 tests passed.
+- Full Vitest suite: 21 files and 243 tests passed.
 - Root TypeScript check: passed.
 - Web production build: passed. Vite emitted the existing warning that `/api/platform/config.js` lacks `type="module"`.
 - Expo TypeScript check: passed.
 - Supabase config validation and shell/Node syntax checks: passed.
+- Frozen Deno dependency/type check for the Edge Function: passed.
 - `ffprobe` confirmed the committed WAV and MP4 formats, streams, and two-second duration.
 - A clean local reset applied migrations 0001–0009. No Auth users were created.
-- The current web and Expo env files are ignored, mode `600`, loopback-only, and contain no service-role or secret variable names.
+- The generated web, Expo, and Functions env files are ignored and mode `600`; app endpoints are loopback-only and no service-role or secret variable is exported to them.
 
-These results cover local configuration, migration replay, unit tests, typechecking, and build output. They do not establish Story video/audio behavior in a browser or Expo, hosted behavior, legal clearance, or production readiness.
+These setup results cover local configuration, migration replay, unit tests, typechecking, and build output. The dated browser results above separately verify synthetic Story uploads and playback. They do not establish native Expo playback, approved/expired Story publication behavior, hosted behavior, legal clearance, or production readiness.
 
 ## Stop and cleanup
 
@@ -105,10 +130,10 @@ Stop the stack before removing its namespace:
 ./scripts/local-supabase.sh net-remove
 ```
 
-`net-remove` refuses to delete a namespace that still contains processes. Stop any app server or browser started inside it first. The ignored app env files may be removed after all local tests finish:
+`net-remove` refuses to delete a namespace that still contains processes. Stop any app server or browser started inside it first. After local tests, remove only the generated private env files:
 
 ```bash
-rm -f .env.local mobile_app/.env.local
+rm -f .env.local mobile_app/.env.local backend/supabase/functions/.env
 ```
 
 Only remove these files if they are the generated files created by `local-supabase.sh write-env`. Retain `.cache` only as needed for local runtime state. Never copy raw stack output or credential-bearing logs into reports or Git.
@@ -121,4 +146,6 @@ Only remove these files if they are the generated files created by `local-supaba
 - [Supabase CLI configuration](https://supabase.com/docs/guides/local-development/cli/config)
 - [Running multiple local projects](https://supabase.com/docs/guides/local-development/running-multiple-local-projects)
 - [Supabase CLI v3 migration notes](https://supabase.com/docs/guides/local-development/cli/migrating-to-v3)
+- [Supabase Edge Function dependencies and per-function Deno config](https://supabase.com/docs/guides/functions/dependencies)
+- [Troubleshooting locally served Edge Functions](https://supabase.com/kb/troubleshooting/issues-serving-edge-functions-locally)
 - [Prior isolated database verification report](ISOLATED_SUPABASE_DATABASE_VERIFICATION.md)

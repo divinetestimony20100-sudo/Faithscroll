@@ -116,7 +116,7 @@ Usage: scripts/local-supabase.sh COMMAND [ARGS...]
   net-create    Create/check the repository's loopback-only network namespace.
   start         Start the native local stack inside that namespace; Studio, Mail, Analytics, and Pooler are excluded.
   status        Show sanitized stack status without printing keys.
-  write-env     Write only loopback API URL and publishable key to ignored, mode-600 web/Expo env files.
+  write-env     Write loopback app settings and one explicit web origin to ignored, mode-600 web/Expo/Functions env files.
   reset         Replay local migrations with seeding disabled; targets the default local stack only.
   stop          Stop the local stack without printing status keys.
   run CMD...    Run an app, browser, test, or other command inside the egress-blocked namespace.

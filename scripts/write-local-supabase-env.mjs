@@ -43,6 +43,10 @@ const files = [
     path: path.join(root, "mobile_app", ".env.local"),
     content: `${marker}\nEXPO_PUBLIC_FAITHSCROLL_LOCAL_ONLY=1\nEXPO_PUBLIC_SUPABASE_URL=${apiUrl}\nEXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${publishableKey}\n`,
   },
+  {
+    path: path.join(root, "backend", "supabase", "functions", ".env"),
+    content: `${marker}\nALLOWED_ORIGINS=http://127.0.0.1:3000\n`,
+  },
 ];
 
 for (const file of files) {
@@ -54,4 +58,4 @@ for (const file of files) {
   fs.writeFileSync(file.path, file.content, { mode: 0o600 });
   fs.chmodSync(file.path, 0o600);
 }
-console.log("Wrote loopback-only web and Expo env files with mode 600; service-role and secret keys were not exported.");
+console.log("Wrote loopback-only web, Expo, and Functions-origin env files with mode 600; service-role and secret keys were not exported.");

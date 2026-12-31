@@ -85,6 +85,12 @@ describe("Stories API isolated synthetic authorization tests (mocked Supabase; n
   it("keeps legal hold a hard barrier for Owner official publication", async () => {
     const f = fixture(); await expect(call("/v1/owner/stories", "POST", f, { idempotency_key: storyId })).rejects.toMatchObject({ code: "legal_hold" });
   });
+  it("allows a synthetic test Story to enter moderation without clearing legal hold", async () => {
+    const f = fixture({ story: { id: storyId, author_id: viewer, status: "draft", is_official: false }, slides: [{ id: slideId, story_id: storyId, slide_order: 0, kind: "text" }] });
+    const response = await call(`/v1/stories/${storyId}/submit`, "POST", f, {}) as Response;
+    expect(response.status).toBe(202);
+    expect(await response.json()).toMatchObject({ story_id: storyId, status: "pending_review" });
+  });
   it("edits only an owned draft slide and persists a validated background", async () => {
     const f = fixture({ story: { id: storyId, author_id: viewer, status: "draft", is_official: false }, slides: [{ id: slideId, story_id: storyId, slide_order: 0, kind: "text", stickers: [] }] });
     const response = await call(`/v1/stories/${storyId}/slides/${slideId}`, "PATCH", f, { text_content: "Synthetic", background: "#123abc" }) as Response;

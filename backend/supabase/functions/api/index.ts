@@ -11,10 +11,10 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
 const PREVIEW_ORIGIN = "https://8328-ixd3eroaoiu9iz6qlvjls-774a8694.us5.manus.computer";
-const ALLOWED_ORIGINS = [...new Set([
-  ...(Deno.env.get("ALLOWED_ORIGINS") ?? "").split(",").map((s) => s.trim()).filter(Boolean),
-  PREVIEW_ORIGIN,
-])];
+const configuredOrigins = Deno.env.get("ALLOWED_ORIGINS");
+const ALLOWED_ORIGINS = [...new Set(configuredOrigins === undefined
+  ? [PREVIEW_ORIGIN]
+  : configuredOrigins.split(",").map((s) => s.trim()).filter(Boolean))];
 const API_VERSION = "2026-12-28.e";
 
 const admin: SupabaseClient = createClient(SUPABASE_URL, SERVICE_KEY, {
@@ -38,7 +38,7 @@ function corsHeaders(req: Request): Record<string, string> {
     "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
     "Access-Control-Max-Age": "86400",
   };
-  if (origin && (ALLOWED_ORIGINS.includes(origin) || ALLOWED_ORIGINS.includes("*"))) {
+  if (origin && ALLOWED_ORIGINS.includes(origin)) {
     h["Access-Control-Allow-Origin"] = origin;
   }
   return h;
@@ -127,6 +127,8 @@ async function publicConfig() {
     api_version: API_VERSION,
     legal_status: lc.legal_status,
     cameroon_processing: lc.cameroon_processing,
+    publication_allowed: lc.legal_status === "approved" && lc.cameroon_processing === "authorised" &&
+      lc.transfer_authorisation === "authorised" && lc.dpia_completed === true && lc.processing_register_completed === true,
     registration_open: lc.legal_status !== "hold",
     flags: Object.fromEntries((flags ?? []).map((f: { key: string; enabled: boolean }) => [f.key, f.enabled])),
     settings: Object.fromEntries((settings ?? []).map((s: { key: string; value: unknown }) => [s.key, s.value])),
