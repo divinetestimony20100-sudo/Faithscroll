@@ -3,6 +3,7 @@ import type { ChangeEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { ArrowLeft, ArrowRight, AudioLines, BookOpen, Film, ImagePlus, LoaderCircle, LockKeyhole, Plus, RefreshCw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PlaylistsExperience } from "@/components/PlaylistsExperience";
 import { FAITHSCROLL_API, supabase, SUPABASE_PUBLISHABLE_KEY } from "@/lib/supabase";
 import { validCarouselFileCount } from "@/lib/contentValidation";
 import { clearCreatorDraftRecovery, getCreatorRecoveryStorage, readCreatorDraftRecovery, saveCreatorDraftRecovery, type CreatorDraftRecovery } from "@/lib/creatorDraftRecovery";
@@ -580,6 +581,7 @@ export default function ContentFeed() {
           {posts.map((post) => <FeedCard key={post.id} post={post}/>)}
           {cursor && <Button variant="outline" onClick={() => void loadMoreContent()} disabled={loading}>Load more</Button>}
         </>}
+        {apiAvailable && <PlaylistsExperience session={session} />}
       </section>
       <aside className="fs-feed-side"><div className="fs-side-card"><p className="fs-eyebrow">STAGING ACCOUNT</p><div className="fs-side-profile"><span className="fs-post-avatar">{profile.display_name.slice(0, 1).toUpperCase()}</span><div><strong>{profile.display_name}</strong><span>@{profile.username}</span></div></div><a href="/">Account settings</a></div><div className="fs-side-card fs-hold-card"><LockKeyhole size={18}/><strong>Legal hold remains active</strong><p>Use synthetic test media only. No real-person or religious-profile content.</p></div></aside>
     </div>

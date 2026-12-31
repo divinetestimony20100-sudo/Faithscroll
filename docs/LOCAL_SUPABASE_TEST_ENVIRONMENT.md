@@ -103,22 +103,51 @@ The legal hold remained active throughout. The local Stories feature flag was en
 
 Limits of this evidence: the synthetic Story reached `pending_review` but was not approved, and no expired Story was manufactured. Therefore wall-clock expiry of a published Story and adding/playing active or expired approved Stories inside a Highlight were not browser-tested; mocked Story API tests do confirm expired content is not signed. Native Expo video/audio playback remains unverified. Android SDK, `adb`, emulator, and `sdkmanager` are not installed in this environment, and no isolated device/emulator bridge exists. Expo TypeScript checks do not prove native playback. Do not use Expo tunnel mode or a hosted URL. None of these local checks establish legal clearance, hosted behavior, or production readiness.
 
+## Playlist browser/API verification (2026-12-31)
+
+After `reset` and `write-env`, use the same three-terminal layout as the Story run above. Keep every command inside `local-supabase.sh run`:
+
+1. Serve the local Edge API:
+
+   ```bash
+   ./scripts/local-supabase.sh run ./node_modules/.bin/supabase --workdir backend functions serve api --no-verify-jwt --env-file backend/supabase/functions/.env
+   ```
+
+2. Start the web client:
+
+   ```bash
+   ./scripts/local-supabase.sh run pnpm dev:static
+   ```
+
+3. Run the real Chromium/API integration verifier:
+
+   ```bash
+   ./scripts/local-supabase.sh run node scripts/verify-playlists-local.mjs
+   ```
+
+The verifier requires the native local Supabase runtime, loopback-only endpoints and a mode-600 generated web env file that exactly matches the local stack. It creates reserved-domain `example.invalid` synthetic identities, uses a committed synthetic MP4, reads local service credentials only in memory, checks direct authenticated-client denial for all playlist tables, and restores the feature flag and deletes its Auth users, profiles, invites, playlist/post rows and private media objects in cleanup. The browser aborts non-loopback requests and `/__manus__/logs`; do not run it from the host network, an external browser service or a tunnel.
+
+All **13 reported verifier checks passed**. Chromium exercised playlist create/edit/delete, owner-gallery cover selection, adding/removing/reordering, actual signed MP4 playback to `ended`, current per-item audience/profile/relationship rechecks and live revocation, unavailable source handling, owner-only item cleanup, short-lived private signed media, direct-table denial, and loopback-only `PUT` CORS preflight. The run recorded **zero non-loopback browser requests** and blocked **4** debug-collector requests. Teardown found no synthetic Auth users, profiles, invites, playlists, posts or staging media objects; `playlists` was restored to disabled, `legal_status` stayed `hold`, and `publication_allowed` stayed false. The full command output is not persisted because it includes environment diagnostics.
+
+Limits: this is candidate-local synthetic evidence only. Native Expo UI/player runtime, device installation, shared/deployed behavior and legal clearance remain unverified. Playlist deletion currently uses reversible `deleted_at` soft deletion. No playlist-specific retention or purge schedule is defined; do not infer a period or implement an automatic hard purge. Signed URLs are bearer links until expiry (the verifier confirmed no more than 300 seconds remaining). The feature flag remains disabled outside the disposable test run.
+
 ## Current setup check results
 
 On 2026-12-31, this repository completed the following checks inside the egress-blocked namespace:
 
 - Endpoint configuration tests: 12 passed.
-- Full Vitest suite: 21 files and 243 tests passed.
+- Full Vitest suite: 22 files and 249 tests passed.
 - Root TypeScript check: passed.
 - Web production build: passed. Vite emitted the existing warning that `/api/platform/config.js` lacks `type="module"`.
 - Expo TypeScript check: passed.
-- Supabase config validation and shell/Node syntax checks: passed.
-- Frozen Deno dependency/type check for the Edge Function: passed.
+- Supabase config validation and playlist verifier Node syntax check: passed.
+- Deno 2.9.10 frozen, cached-only Edge type-check using the API function's `deno.json` and `deno.lock`: passed.
+- Playlist Chromium/API verifier: all 13 reported checks passed; no non-loopback browser requests, four debug-collector requests blocked, and synthetic data removed during cleanup.
 - `ffprobe` confirmed the committed WAV and MP4 formats, streams, and two-second duration.
-- A clean local reset applied migrations 0001–0009. No Auth users were created.
+- Candidate migration 0010 was applied only to the disposable local database; the verifier restored `playlists` to disabled, retained `legal_status=hold`, and audited zero synthetic Auth users/profiles/invites/playlists/posts/media after cleanup.
 - The generated web, Expo, and Functions env files are ignored and mode `600`; app endpoints are loopback-only and no service-role or secret variable is exported to them.
 
-These setup results cover local configuration, migration replay, unit tests, typechecking, and build output. The dated browser results above separately verify synthetic Story uploads and playback. They do not establish native Expo playback, approved/expired Story publication behavior, hosted behavior, legal clearance, or production readiness.
+These setup results cover local configuration, migration replay, unit tests, typechecking, and build output. The dated Story and playlist browser results above separately verify synthetic media workflows against the disposable local stack. They do not establish native Expo playback, hosted behavior, legal clearance, or production readiness.
 
 ## Stop and cleanup
 

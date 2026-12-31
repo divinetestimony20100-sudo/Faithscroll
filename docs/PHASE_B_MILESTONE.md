@@ -739,3 +739,25 @@ A clean reset of only `creator-studio-browser-20261230` applied all nine candida
 - Only stack `creator-studio-browser-20261230` was stopped; the stop command returned exit 0. CLI status reported all ten services unavailable and zero active endpoints. Ports 25075 (API) and 27579 (PostgreSQL) had no listeners. The earlier stopped stack and its unexpired upload-intent metadata were not accessed or changed. Credential-bearing CLI status output was discarded; only a sanitized endpoint-free teardown summary is retained under `.cache/verification/`.
 - Stories/Highlights remains **partially implemented**. This suite used text slides and actual PNG media; real video/audio Story upload and playback, rendered Stories browser interaction, and Android playback were not exercised. Expired feed Stories were hidden; an expired Story retained in a Highlight remained accessible through authorized Highlight signing. Signed-URL expiry/revocation semantics and all shared/deployed behavior remain unverified.
 - Creator Studio and Stories/Highlights are verified only against the disposable local stack. The candidate remains provisional. Legal hold stays active, official announcements remain disabled, and no production-readiness claim is made. No shared Supabase access, deployment, telemetry, paid service or real-user data processing occurred.
+
+
+### Playlists — candidate implementation and isolated browser/API verification — 2026-12-31
+
+#### Implemented and reviewed
+
+- Candidate migration `0010_playlists.sql` adds `playlists`, `playlist_access` and ordered `playlist_items`; RLS is enabled and direct `anon`/`authenticated` access is revoked. Service-role RPCs serialize create and ordered-item changes and enforce owner, item-count and playlist-count limits. Missing source posts retain an unavailable slot rather than leaking content.
+- The Edge API now implements create/list/detail/update/soft-delete, eligible video and cover selection, append/remove/reorder and playback responses. It rechecks active synthetic profile, playlist visibility, current profile/relationship/block/mute state, source-post audience/status/moderation and ready media before returning item details or short-lived signed media.
+- Web and Expo playlist experiences are mounted for active test profiles. Chromium verified the web create/edit/delete, gallery/video-poster cover choice, adding/removing/reordering, and signed video playback through `ended`. Expo code typechecks, but native device playback/runtime has not been exercised.
+- The independent read-only review identified two concrete issues before completion: Edge CORS omitted `PUT`, and Edge item rows were typed too broadly for the position sanitizer. The CORS allowlist and verifier preflight coverage were corrected; playlist details now use the shared `PlaylistItem` type. The post-fix Edge type-check and integration verifier passed.
+
+#### Verification and safeguards
+
+- The isolated Chromium/API verifier passed **all 13 reported checks**. It covered loopback-only `PUT` preflight, direct-client denial for all three playlist tables, API response shape, signed MP4 completion playback, private media and TTL, item-level privacy/position sanitization, mutual-friend access, live revocation after relationship/profile privacy changes, removed-source treatment, cross-account mutation denial and delete/list refresh behavior.
+- Browser diagnostics: **0 non-loopback requests**; **4** debug-collector requests were blocked. Cleanup audited zero remaining synthetic Auth users, profiles, invites, playlists, posts or staging media objects. The `playlists` flag was restored to disabled; `legal_status=hold` and `publication_allowed=false` remained unchanged.
+- Current checks passed: `pnpm test` (**22 files / 249 tests**), root `pnpm check`, Expo `tsc --noEmit`, production `pnpm build` (existing `/api/platform/config.js` classic-script warning; largest client chunk **491.68 kB**), Supabase config validation, verifier `node --check`, frozen cached-only Deno 2.9.10 Edge check with the API `deno.json`/`deno.lock`, and `git diff --check` after all edits.
+- No shared Supabase, hosted endpoint, real-user data, deployment, telemetry or paid service was used. The candidate remains provisional and legal hold remains active.
+
+#### Remaining limits and next V5 priority
+
+- Playlist deletion is reversible soft deletion. No playlist-specific retention or purge schedule is defined; no period has been invented and no automatic hard purge is implemented. Native Expo runtime, shared/deployed behavior and signed-URL revocation before bearer-link expiry remain unverified.
+- After this playlist stage is committed and pushed, continue with privacy-aware unified search under recommended priority 5 and V5 §8.2. Search must cover users, videos, audio/sounds, hashtags and topics with permission-aware results/previews, useful filters and empty states, and must not expose individual search histories. This is candidate development only; legal hold and the publication block remain unchanged.

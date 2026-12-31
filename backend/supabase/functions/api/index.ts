@@ -6,6 +6,7 @@ import { createClient, type SupabaseClient, type User } from "jsr:@supabase/supa
 import { handleContentApi } from "./content_api.ts";
 import { handleProfileApi } from "./profile_api.ts";
 import { handleStoriesApi } from "./stories_api.ts";
+import { handlePlaylistsApi } from "./playlists_api.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -34,7 +35,7 @@ function corsHeaders(req: Request): Record<string, string> {
   const origin = req.headers.get("origin") ?? "";
   const h: Record<string, string> = {
     "Vary": "Origin",
-    "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
     "Access-Control-Max-Age": "86400",
   };
@@ -274,6 +275,13 @@ async function handle(req: Request): Promise<Response> {
     apiError: (status, code, message) => new ApiError(status, code, message),
   });
   if (storiesResponse) return storiesResponse;
+  const playlistsResponse = await handlePlaylistsApi(req, path, method, requestId, {
+    admin,
+    authenticate,
+    reply,
+    apiError: (status, code, message) => new ApiError(status, code, message),
+  });
+  if (playlistsResponse) return playlistsResponse;
   if (path === "/v1/owner/claim" && method === "POST") {
     const { userClient } = await authenticate(req);
     const body = await req.json().catch(() => ({})) as Record<string, unknown>;
@@ -335,6 +343,8 @@ function mapError(e: unknown): ApiError {
   if (msg.includes("legal_hold")) {
     return new ApiError(423, "legal_hold", "Production processing of real users is blocked until the legal review is recorded.");
   }
+  if (msg.includes("playlist_item_limit")) return new ApiError(409, "playlist_item_limit");
+  if (msg.includes("playlist_limit")) return new ApiError(409, "playlist_limit");
   const GUARD: Record<string, number> = {
     auth_required: 401, invalid_token: 401, mfa_required: 403, owner_required: 403, staff_required: 403,
     owner_account_required: 403, bootstrap_token_invalid: 403, test_account_requires_invite: 403,
