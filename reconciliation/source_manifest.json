@@ -41,8 +41,21 @@
       "sha256": "d17a5b9749937aa9b309605ecd61710d5c9d2398bf80778e6339e847565d35a8",
       "bytes": 12917,
       "status": "candidate-only; replayed only in isolated local Supabase-compatible stack"
+    },
+    {
+      "name": "0008_stories_highlights.sql",
+      "sha256": "09d189b6260c6309bbc7ff474261ed21e150f52f4761064e0a610bb06126020a",
+      "bytes": 5787,
+      "status": "candidate-only; replayed only in isolated local Supabase-compatible stack on 2026-12-30; shared application unverified"
+    },
+    {
+      "name": "0009_stories_workflow_completion.sql",
+      "sha256": "0c0fcd5f224b62aa25fe476949198e6cc39abb925ab6af3bc4900cf1fb8219cf",
+      "bytes": 5552,
+      "status": "candidate-only; replayed only in isolated local Supabase-compatible stack on 2026-12-30; shared application unverified"
     }
   ],
-  "candidate_api_index_sha256": "c9545ec99328f13cb69375742a496470154f5f93bdf4225a76d185ce68132980",
-  "copy_policy": "Migrations 0001\u20130005 remain byte-identical to their recorded source; candidate-only 0006 and 0007 are additive candidate migrations. Migrations 0001\u20130007 were clean-replayed only in the candidate-local isolated Supabase-compatible database; no shared project was changed. Migration 0004 provenance/application status remains unverified."
+  "candidate_api_index_sha256": "05098cac477aa3c41452439fddbb6253c9b7091bcbb65893e94807529dc79ed2",
+  "copy_policy": "The Phase A baseline is preserved as branch phase-a-original. The GitHub main snapshot contains the reconciled provisional candidate and preserved Phase A/Phase B inputs. Migrations 0001–0009 were replayed only in the disposable local Supabase-compatible stack on 2026-12-30; no shared project was queried or changed. Migration 0004 provenance and shared application status remain unverified; migrations 0005–0009 remain candidate-only and unapplied to shared Supabase.",
+  "manifest_updated_utc": "2026-12-31"
 }

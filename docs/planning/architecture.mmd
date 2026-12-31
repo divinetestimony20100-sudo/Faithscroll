@@ -1,0 +1,46 @@
+flowchart TB
+  subgraph Clients["Clients (three deliverables)"]
+    W["FaithScroll Web<br/>(public site + /owner dashboard)<br/>React + Vite"]
+    A["FaithScroll Android<br/>Expo / React Native<br/>com.faithscroll.app"]
+    O["FaithScroll Owner Android<br/>com.faithscroll.owner"]
+  end
+
+  subgraph Backend["Owner-owned backend: Supabase project (eu-west-2)"]
+    AUTH["Supabase Auth<br/>email/password, Google OAuth,<br/>verification, recovery, TOTP MFA"]
+    API["Edge Functions API<br/>/v1/* (Hono) - RBAC, feeds,<br/>publishing, moderation, analytics"]
+    AI["ai function<br/>Gemini proxy, quotas, kill switch"]
+    JOBS["jobs function + pg_cron<br/>story expiry, cleanup, aggregates"]
+    DB[("PostgreSQL<br/>migrations + RLS<br/>+ Realtime")]
+    ST[("Supabase Storage<br/>private media buckets")]
+  end
+
+  subgraph Providers["Provider adapters"]
+    R2[("Cloudflare R2<br/>optional, owner enables")]
+    STR["Cloudflare Stream<br/>optional, signed playback"]
+    GEM["Google Gemini API"]
+    SEN["Sentry<br/>web / api / android projects"]
+    MAIL["Email provider<br/>Supabase SMTP now, Resend later"]
+  end
+
+  GH["Owner GitHub private repo<br/>faithscroll (source, migrations, docs)"]
+
+  W --> AUTH
+  A --> AUTH
+  W --> API
+  A --> API
+  O --> API
+  W --> AI
+  A --> AI
+  API --> DB
+  AI --> DB
+  JOBS --> DB
+  API --> ST
+  ST -. "adapter switch" .-> R2
+  API -. "adapter switch" .-> STR
+  AI --> GEM
+  API --> MAIL
+  JOBS --> DB
+  W -. telemetry .-> SEN
+  A -. telemetry .-> SEN
+  API -. telemetry .-> SEN
+  W -. "mirrored source" .-> GH
