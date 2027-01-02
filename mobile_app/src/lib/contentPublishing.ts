@@ -18,6 +18,7 @@ export type CreatorDraft = {
   title: string | null;
   caption: string;
   alt_text: string | null;
+  topics?: string[];
   audience: "public" | "friends" | "only_me";
   status: ContentLifecycle;
   moderation_status: string;
@@ -71,9 +72,9 @@ export function createMobileContentClient(options: ClientOptions) {
   }
   return {
     listMine: () => request<{ posts: CreatorDraft[] }>("/v1/content/mine"),
-    createDraft: (draft: { format: ContentFormat; title: string | null; caption: string; alt_text: string | null; audience: "public"; idempotency_key: string }) =>
+    createDraft: (draft: { format: ContentFormat; title: string | null; caption: string; alt_text: string | null; topics: string[]; audience: "public"; idempotency_key: string }) =>
       request<{ post: CreatorDraft; reused: boolean }>("/v1/content/posts", { method: "POST", body: JSON.stringify(draft) }),
-    updateDraft: (postId: string, draft: { format: ContentFormat; title: string | null; caption: string; alt_text: string | null; audience: "public" }) =>
+    updateDraft: (postId: string, draft: { format: ContentFormat; title: string | null; caption: string; alt_text: string | null; topics: string[]; audience: "public" }) =>
       request<{ post: CreatorDraft }>(`/v1/content/posts/${encodeURIComponent(postId)}`, { method: "PATCH", body: JSON.stringify(draft) }),
     createUploadIntent: (postId: string, media: Pick<LocalMedia, "role" | "mimeType" | "sizeBytes">) =>
       request<{ asset_id: string; signed_url: string; expires_at: string; maximum_bytes: number }>(`/v1/content/posts/${encodeURIComponent(postId)}/uploads`, {

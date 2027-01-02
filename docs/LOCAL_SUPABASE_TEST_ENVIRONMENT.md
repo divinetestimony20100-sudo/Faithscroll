@@ -127,24 +127,47 @@ After `reset` and `write-env`, use the same three-terminal layout as the Story r
 
 The verifier requires the native local Supabase runtime, loopback-only endpoints and a mode-600 generated web env file that exactly matches the local stack. It creates reserved-domain `example.invalid` synthetic identities, uses a committed synthetic MP4, reads local service credentials only in memory, checks direct authenticated-client denial for all playlist tables, and restores the feature flag and deletes its Auth users, profiles, invites, playlist/post rows and private media objects in cleanup. The browser aborts non-loopback requests and `/__manus__/logs`; do not run it from the host network, an external browser service or a tunnel.
 
-All **13 reported verifier checks passed**. Chromium exercised playlist create/edit/delete, owner-gallery cover selection, adding/removing/reordering, actual signed MP4 playback to `ended`, current per-item audience/profile/relationship rechecks and live revocation, unavailable source handling, owner-only item cleanup, short-lived private signed media, direct-table denial, and loopback-only `PUT` CORS preflight. The run recorded **zero non-loopback browser requests** and blocked **4** debug-collector requests. Teardown found no synthetic Auth users, profiles, invites, playlists, posts or staging media objects; `playlists` was restored to disabled, `legal_status` stayed `hold`, and `publication_allowed` stayed false. The full command output is not persisted because it includes environment diagnostics.
 
 Limits: this is candidate-local synthetic evidence only. Native Expo UI/player runtime, device installation, shared/deployed behavior and legal clearance remain unverified. Playlist deletion currently uses reversible `deleted_at` soft deletion. No playlist-specific retention or purge schedule is defined; do not infer a period or implement an automatic hard purge. Signed URLs are bearer links until expiry (the verifier confirmed no more than 300 seconds remaining). The feature flag remains disabled outside the disposable test run.
 
+## Unified-search database/API/browser verification (2027-01-01)
+
+The search integration uses only the disposable native Supabase stack and synthetic records. After `start` and a clean `reset`, generate the mode-600 loopback app/Functions configuration, then run the Edge API and web client in separate terminals inside the namespace:
+
+```bash
+./scripts/local-supabase.sh write-env
+./scripts/local-supabase.sh run ./node_modules/.bin/supabase --workdir backend functions serve api --no-verify-jwt --env-file backend/supabase/functions/.env
+./scripts/local-supabase.sh run pnpm dev:static
+```
+
+From another terminal, run the single-statement SQL verifier and the Chromium verifier:
+
+```bash
+./scripts/local-supabase.sh run ./node_modules/.bin/supabase --workdir backend db query --file supabase/tests/unified_search.integration.sql
+./scripts/local-supabase.sh run node scripts/verify-search-browser-local.mjs
+```
+
+The SQL `DO` statement creates only reserved-domain synthetic identities and an invite, and rolls back on any failed assertion. On success it explicitly removes the fixtures and restores the prior `search` flag. It checks migration grants and service-role-only RPC access, absence of query-history storage, the default-off flag and active legal hold, synthetic test-account invite gating, private-profile visibility, live profile-privacy and unfollow revocation, block/mute suppression, public-versus-friends audience, moderation/official/profile-status exclusions, ready-versus-unready primary media, allowlisted results without media/profile fields, username priority, edit/tag/topic refresh, removed-post tag cleanup, and fixture cleanup. The file emits one successful `DO` result only when every assertion passes.
+
+The browser verifier checks the network namespace has only loopback and no default route, validates that generated web settings match the local stack, and uses the repository system Chromium binary. It signs in through the actual local Auth UI and calls the actual local Edge API and PostgreSQL search RPC. It temporarily simulates one HTTP 503 in the browser to exercise the retry state; retry then obtains real local video results. It also checks user, hashtag and topic categories, exact username matching, clear-query behavior, response-field allowlists, no media preview elements, and no query in the URL or web storage. A second reserved-domain synthetic account signs in from another tab while a search response is deliberately delayed; the original tab must clear viewer-scoped state and suppress the stale response. Browser routing blocks all non-loopback requests and the debug collector.
+
+**Results:** the SQL verifier returned `DO`; CLI migration listing showed migrations `0001`–`0011` applied locally. Chromium reported **10 PASS checks**, including authenticated local sign-in, video result/retry, hashtag, topic, user result, response allowlist, query minimization, and the in-place account switch with a delayed old-viewer response. No non-loopback request was attempted. Cleanup left no synthetic profiles, posts, invites or search tags; `search=false` and `legal_status=hold` were verified after the run. The post fixture uses synthetic ready-media metadata only; this search check does not upload or play media. Both browser search and SQL fixtures use no real-user data, hosted services, telemetry or paid resources.
+
+**Limits:** Android search has a TypeScript check only; it has not been exercised on an Android device or emulator. The browser run queried a video, user, hashtag and topic; local audio search, large-scale query plans, production behavior and shared/deployed behavior remain unverified. Friends-audience content is intentionally excluded for now because the existing read/signing APIs do not yet offer consistent friends-content parity; this is a security boundary to revisit, not abandonment of the planned feature. Web and Expo clear viewer-scoped search state, abort pending calls where supported, and ignore completions from older viewer epochs, but this client protection does not let the server retract data already delivered to an arbitrary client. Substring tag matching and username-prefix query plans need representative scale testing. Search returns no media URL, but elsewhere short-lived signed URLs remain bearer links until expiry and metadata removal may leave stale Storage objects. Do not claim instantaneous revocation, legal clearance or production readiness.
+
 ## Current setup check results
 
-On 2026-12-31, this repository completed the following checks inside the egress-blocked namespace:
+On 2027-01-01, the latest unified-search candidate checks completed inside the egress-blocked namespace:
 
-- Endpoint configuration tests: 12 passed.
-- Full Vitest suite: 22 files and 249 tests passed.
-- Root TypeScript check: passed.
-- Web production build: passed. Vite emitted the existing warning that `/api/platform/config.js` lacks `type="module"`.
-- Expo TypeScript check: passed.
-- Supabase config validation and playlist verifier Node syntax check: passed.
-- Deno 2.9.10 frozen, cached-only Edge type-check using the API function's `deno.json` and `deno.lock`: passed.
-- Playlist Chromium/API verifier: all 13 reported checks passed; no non-loopback browser requests, four debug-collector requests blocked, and synthetic data removed during cleanup.
+- Full Vitest suite: **24 files, 274 tests passed**, including search endpoint tests and mobile cancellation/allowlisting tests.
+- Root `pnpm check`: passed; Expo `tsc --noEmit`: passed.
+- Production `pnpm build`: passed. Vite emitted the existing warning that `/api/platform/config.js` lacks `type="module"`; largest client chunk was 491.91 kB.
+- Supabase config validation: passed; local CLI migration listing showed 0001–0011 applied; unified-search SQL verifier returned `DO`.
+- `scripts/verify-search-browser-local.mjs` syntax check: passed; real Chromium/Edge verifier: **10 PASS checks**, including stale-response suppression during account switch; no attempted non-loopback requests, cleanup audited and search flag restored to false.
+- Deno was not available on `PATH` in this resumed environment, so the Edge Deno type-check was not rerun for the search stage. A previous dated checkpoint recorded a cached Deno 2.9.10 check; it is not new evidence for this change.
+- Prior playlist Chromium/API verifier: all 13 reported checks passed; zero non-loopback requests, four debug-collector requests blocked, and synthetic data removed during cleanup.
 - `ffprobe` confirmed the committed WAV and MP4 formats, streams, and two-second duration.
-- Candidate migration 0010 was applied only to the disposable local database; the verifier restored `playlists` to disabled, retained `legal_status=hold`, and audited zero synthetic Auth users/profiles/invites/playlists/posts/media after cleanup.
+- Candidate migrations 0001–0011 were applied only to the disposable local database. Both search verifiers restored `search` to disabled and retained `legal_status=hold`; no hosted database was accessed.
 - The generated web, Expo, and Functions env files are ignored and mode `600`; app endpoints are loopback-only and no service-role or secret variable is exported to them.
 
 These setup results cover local configuration, migration replay, unit tests, typechecking, and build output. The dated Story and playlist browser results above separately verify synthetic media workflows against the disposable local stack. They do not establish native Expo playback, hosted behavior, legal clearance, or production readiness.

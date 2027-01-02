@@ -7,6 +7,7 @@ import { handleContentApi } from "./content_api.ts";
 import { handleProfileApi } from "./profile_api.ts";
 import { handleStoriesApi } from "./stories_api.ts";
 import { handlePlaylistsApi } from "./playlists_api.ts";
+import { handleSearchApi } from "./search_api.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -62,8 +63,9 @@ function clientIp(req: Request): string {
   return fwd.split(",")[0].trim() || req.headers.get("x-real-ip") || "unknown";
 }
 
-async function enforceRateLimit(req: Request, bucket: string, limit: number, windowSeconds: number) {
-  const key = await sha256(`${bucket}:${clientIp(req)}`);
+async function enforceRateLimit(req: Request, bucket: string, limit: number, windowSeconds: number, subjectId?: string) {
+  const subject = subjectId ? `user:${subjectId}` : `ip:${clientIp(req)}`;
+  const key = await sha256(`${bucket}:${subject}`);
   const { data, error } = await admin.rpc("svc_consume_rate_limit", {
     p_bucket: bucket, p_key_hash: key, p_limit: limit, p_window_seconds: windowSeconds,
   });
@@ -252,6 +254,14 @@ async function handle(req: Request): Promise<Response> {
     ]);
     return reply(req, 200, { user: { id: user.id }, profile, staff_roles: (roles ?? []).map((r: { role: string }) => r.role) }, requestId);
   }
+  const searchResponse = await handleSearchApi(req, path, method, requestId, {
+    admin,
+    authenticate,
+    enforceRateLimit,
+    reply,
+    apiError: (status, code, message) => new ApiError(status, code, message),
+  });
+  if (searchResponse) return searchResponse;
   const profileResponse = await handleProfileApi(req, path, method, requestId, {
     admin,
     authenticate,

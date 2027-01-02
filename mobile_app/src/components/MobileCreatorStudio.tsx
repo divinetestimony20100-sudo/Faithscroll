@@ -30,6 +30,12 @@ function apiError(cause: unknown): string {
 function randomName(extension: string) {
   return `media-${Date.now()}-${Math.floor(Math.random() * 1e9)}.${extension.replace(/[^a-z0-9]/gi, "") || "bin"}`;
 }
+function parseTopicText(value: string): string[] | null {
+  const raw = value.split(",").map((topic) => topic.normalize("NFKC").trim().toLowerCase().replace(/\s+/gu, " ")).filter(Boolean);
+  const topics = [...new Set(raw)];
+  return topics.length <= 10 && topics.every((topic) => topic.length >= 2 && topic.length <= 40
+    && /^[\p{L}\p{N}][\p{L}\p{N}_ -]{1,39}$/u.test(topic)) ? topics : null;
+}
 
 async function readIndex(): Promise<LocalRecord[]> {
   try { const raw = await SecureStore.getItemAsync(MEDIA_INDEX); return raw ? JSON.parse(raw) as LocalRecord[] : []; }
@@ -57,6 +63,7 @@ export function MobileCreatorStudio({ session, accountKind }: { session: Session
   const [title, setTitle] = useState("");
   const [caption, setCaption] = useState("");
   const [altText, setAltText] = useState("");
+  const [topicsText, setTopicsText] = useState("");
   const [selected, setSelected] = useState<LocalRecord[]>([]);
   const [index, setIndex] = useState<LocalRecord[]>([]);
   const indexRef = useRef<LocalRecord[]>([]);
@@ -86,17 +93,18 @@ export function MobileCreatorStudio({ session, accountKind }: { session: Session
 
   function startNew(nextFormat: ContentFormat) {
     if (busy) return;
-    setFormat(nextFormat); setActiveId(null); setTitle(""); setCaption(""); setAltText(""); setSelected([]); setCurrentStatus("New private draft · not submitted"); setError(""); setNotice("");
+    setFormat(nextFormat); setActiveId(null); setTitle(""); setCaption(""); setAltText(""); setTopicsText(""); setSelected([]); setCurrentStatus("New private draft · not submitted"); setError(""); setNotice("");
   }
   function restoreDraft(draft: CreatorDraft) {
     if (busy || draft.is_official) return;
     const restored = index.filter((record) => record.draftId === draft.id || draft.post_media_assets.some((asset) => asset.id === record.assetId));
-    setActiveId(draft.id); setFormat(draft.format); setTitle(draft.title ?? ""); setCaption(draft.caption); setAltText(draft.alt_text ?? ""); setSelected(restored);
+    setActiveId(draft.id); setFormat(draft.format); setTitle(draft.title ?? ""); setCaption(draft.caption); setAltText(draft.alt_text ?? ""); setTopicsText((draft.topics ?? []).join(", ")); setSelected(restored);
     setCurrentStatus(`${draft.status.replaceAll("_", " ")} · moderation ${draft.moderation_status.replaceAll("_", " ")}`);
     setError(""); setNotice(restored.length ? "Draft restored with app-sandbox media copies available for retry." : "Draft metadata restored from the authenticated server. Re-select media if a failed upload has no local source copy.");
   }
   function validateForm() {
     if (caption.length > 5000 || title.length > 160 || altText.length > 500) return "Text exceeds the current server limits.";
+    if (parseTopicText(topicsText) === null) return "Enter up to 10 topics, each 2–40 letters, numbers, spaces, underscores or hyphens, separated by commas.";
     if (format === "audio" && !title.trim()) return "Audio posts require a title.";
     if ((format === "image" || format === "carousel") && !altText.trim()) return "Image posts require alt text.";
     if (format === "carousel" && selected.length > 10) return "A carousel supports at most 10 images.";
@@ -105,7 +113,7 @@ export function MobileCreatorStudio({ session, accountKind }: { session: Session
   }
   async function ensureDraft() {
     const issue = validateForm(); if (issue) throw new Error(issue);
-    const input = { format, title: title.trim() || null, caption, alt_text: altText.trim() || null, audience: "public" as const };
+    const input = { format, title: title.trim() || null, caption, alt_text: altText.trim() || null, topics: parseTopicText(topicsText) ?? [], audience: "public" as const };
     if (activeId) {
       await client.updateDraft(activeId, input);
       return activeId;
@@ -252,6 +260,8 @@ export function MobileCreatorStudio({ session, accountKind }: { session: Session
     {format === "audio" && <TextInput accessibilityLabel="Audio title" placeholder="Audio title (required)" value={title} onChangeText={setTitle} maxLength={160} style={styles.input} />}
     {(format === "image" || format === "carousel") && <TextInput accessibilityLabel="Image alt text" placeholder="Describe the image(s) for accessibility (required)" value={altText} onChangeText={setAltText} maxLength={500} multiline style={styles.input} />}
     <TextInput accessibilityLabel="Caption" placeholder="Caption (optional, up to 5,000 characters)" value={caption} onChangeText={setCaption} maxLength={5000} multiline style={[styles.input, styles.captionInput]} />
+    <TextInput accessibilityLabel="Topics" placeholder="Topics (optional; up to 10, comma-separated)" value={topicsText} onChangeText={setTopicsText} maxLength={420} autoCapitalize="none" style={styles.input} />
+    <Text style={styles.muted}>Topics are explicit content metadata, not inferred from your profile. Search exposes a topic only while at least one associated post is currently visible to the viewer.</Text>
     <View style={styles.formats}>
       {format === "video" && <Button label="Choose video" onPress={() => void pickVideo()} disabled={busy} />}
       {format === "image" && <Button label="Choose image" onPress={() => void pickImageSet(false)} disabled={busy} />}

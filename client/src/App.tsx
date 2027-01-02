@@ -11,6 +11,7 @@ import { ThemeProvider } from "./contexts/ThemeContext";
 const Home = lazy(() => import("@/pages/Home"));
 const OwnerDashboard = lazy(() => import("@/pages/OwnerDashboard"));
 const ContentFeed = lazy(() => import("@/pages/ContentFeed"));
+const SearchExperience = lazy(() => import("@/pages/SearchExperience"));
 
 // NOTE: About pages
 // - Lazy-loaded pages are fetched only when their routes are visited
@@ -24,6 +25,7 @@ function Router() {
         <Route path={"/auth/confirmed"} component={Home} />
         <Route path={"/auth/reset-password"} component={Home} />
         <Route path={"/feed"} component={ContentFeed} />
+        <Route path={"/search"} component={SearchExperience} />
         <Route path={"/owner"} component={OwnerDashboard} />
         <Route path={"/404"} component={NotFound} />
         {/* Final fallback route */}

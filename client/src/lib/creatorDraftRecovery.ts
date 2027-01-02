@@ -5,6 +5,7 @@ export type CreatorDraftRecovery = {
   title: string;
   caption: string;
   altText: string;
+  topics: string;
   /** A server draft ID, if the composer was already linked to one. */
   postId: string | null;
   savedAt: number;
@@ -31,6 +32,7 @@ function validRecovery(value: unknown): value is CreatorDraftRecovery {
     && typeof item.title === "string" && item.title.length <= 160
     && typeof item.caption === "string" && item.caption.length <= 5000
     && typeof item.altText === "string" && item.altText.length <= 500
+    && typeof item.topics === "string" && item.topics.length <= 420
     && (item.postId === null || (typeof item.postId === "string" && UUID.test(item.postId)))
     && typeof item.savedAt === "number" && Number.isSafeInteger(item.savedAt) && item.savedAt >= 0;
 }
@@ -47,7 +49,7 @@ export function saveCreatorDraftRecovery(
 ): boolean {
   const key = keyFor(userId);
   if (!key) return false;
-  if (!value.postId && !value.title.trim() && !value.caption.trim() && !value.altText.trim()) {
+  if (!value.postId && !value.title.trim() && !value.caption.trim() && !value.altText.trim() && !value.topics.trim()) {
     try { storage.removeItem(key); } catch { /* Storage may be unavailable; server drafts remain authoritative. */ }
     return false;
   }
@@ -56,6 +58,7 @@ export function saveCreatorDraftRecovery(
     title: value.title,
     caption: value.caption,
     altText: value.altText,
+    topics: value.topics,
     postId: value.postId,
     savedAt: now,
   };
@@ -74,6 +77,10 @@ export function readCreatorDraftRecovery(storage: RecoveryStorage, userId: strin
   if (!raw) return null;
   try {
     const parsed: unknown = JSON.parse(raw);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      && !Object.prototype.hasOwnProperty.call(parsed, "topics")) {
+      (parsed as Record<string, unknown>).topics = "";
+    }
     if (validRecovery(parsed)) return parsed;
   } catch { /* Malformed JSON is cleared below. */ }
   try { storage.removeItem(key); } catch { /* Best-effort cleanup. */ }

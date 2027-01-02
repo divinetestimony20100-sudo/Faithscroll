@@ -23,7 +23,7 @@ type ContentApiDeps = {
 type TestProfile = { id: string; account_kind: string; status: string };
 type PostRow = {
   id: string; author_id: string; format: "video" | "image" | "carousel" | "audio"; title: string | null;
-  caption: string; alt_text: string | null; audience: "public" | "friends" | "only_me"; status: string;
+  caption: string; alt_text: string | null; topics: string[]; audience: "public" | "friends" | "only_me"; status: string;
   moderation_status: string; is_official: boolean;
 };
 type MediaRow = {
@@ -55,7 +55,7 @@ async function requireTestProfile(user: User, deps: ContentApiDeps): Promise<Tes
   return data as TestProfile;
 }
 async function getPost(postId: string, deps: ContentApiDeps): Promise<PostRow> {
-  const { data, error } = await deps.admin.from("content_posts").select("id,author_id,format,title,caption,alt_text,audience,status,moderation_status,is_official").eq("id", postId).maybeSingle();
+  const { data, error } = await deps.admin.from("content_posts").select("id,author_id,format,title,caption,alt_text,topics,audience,status,moderation_status,is_official").eq("id", postId).maybeSingle();
   if (error) throw error;
   if (!data) fail(deps, 404, "content_not_found");
   return data as PostRow;
@@ -107,14 +107,14 @@ async function createDraft(req: Request, requestId: string, deps: ContentApiDeps
   const key = typeof keyValue === "string" && validId(keyValue) ? keyValue : null;
   if (!key) fail(deps, 400, "idempotency_key_required");
   const { data: existing, error: existingError } = await deps.admin.from("content_posts")
-    .select("id,author_id,format,title,caption,alt_text,audience,status,moderation_status,is_official")
+    .select("id,author_id,format,title,caption,alt_text,topics,audience,status,moderation_status,is_official")
     .eq("author_id", user.id).eq("idempotency_key", key).maybeSingle();
   if (existingError) throw existingError;
   if (existing) return deps.reply(req, 200, { post: existing, reused: true }, requestId);
   const { data, error } = await deps.admin.from("content_posts").insert({
     author_id: user.id, format: input.format, title: input.title, caption: input.caption, alt_text: input.altText,
-    audience: input.audience, idempotency_key: key, is_official: official,
-  }).select("id,author_id,format,title,caption,alt_text,audience,status,moderation_status,is_official,created_at").single();
+    topics: input.topics, audience: input.audience, idempotency_key: key, is_official: official,
+  }).select("id,author_id,format,title,caption,alt_text,topics,audience,status,moderation_status,is_official,created_at").single();
   if (error) throw error;
   return deps.reply(req, 201, { post: data, reused: false }, requestId);
 }
@@ -128,15 +128,17 @@ async function updateDraft(req: Request, postId: string, requestId: string, deps
   if (post.is_official || !["draft", "uploading", "processing", "failed"].includes(post.status) || post.moderation_status === "rejected") {
     fail(deps, 409, "content_not_editable");
   }
-  const input = parseDraftInput(await readJson(req, deps));
+  const body = await readJson(req, deps);
+  const input = parseDraftInput(body);
   if (!input) fail(deps, 400, "invalid_content");
+  const topics = body.topics === undefined ? (Array.isArray(post.topics) ? post.topics : []) : input.topics;
   if (input.format !== post.format) fail(deps, 409, "draft_format_immutable");
   if (input.audience !== "public") fail(deps, 409, "relationship_privacy_not_active");
   const { data, error } = await deps.admin.from("content_posts").update({
-    title: input.title, caption: input.caption, alt_text: input.altText, audience: input.audience,
+    title: input.title, caption: input.caption, alt_text: input.altText, topics, audience: input.audience,
   }).eq("id", post.id).eq("author_id", user.id)
     .in("status", ["draft", "uploading", "processing", "failed"]).neq("moderation_status", "rejected")
-    .select("id,author_id,format,title,caption,alt_text,audience,status,moderation_status,is_official,updated_at").maybeSingle();
+    .select("id,author_id,format,title,caption,alt_text,topics,audience,status,moderation_status,is_official,updated_at").maybeSingle();
   if (error) throw error;
   if (!data) fail(deps, 409, "content_edit_conflict");
   return deps.reply(req, 200, { post: data }, requestId);
@@ -167,7 +169,7 @@ async function listMine(req: Request, requestId: string, deps: ContentApiDeps): 
   const rawCursor = new URL(req.url).searchParams.get("cursor");
   const cursor = rawCursor === null ? null : decodeCreatorCursor(rawCursor, deps);
   let query = deps.admin.from("content_posts")
-    .select("id,format,title,caption,alt_text,audience,status,moderation_status,is_official,created_at,updated_at,post_media_assets(id,media_kind,role,display_order,status,width,height,duration_seconds,expected_mime_type,expected_size_bytes,upload_expires_at)")
+    .select("id,format,title,caption,alt_text,topics,audience,status,moderation_status,is_official,created_at,updated_at,post_media_assets(id,media_kind,role,display_order,status,width,height,duration_seconds,expected_mime_type,expected_size_bytes,upload_expires_at)")
     .eq("author_id", user.id).eq("is_official", false);
   if (cursor) query = query.or(`updated_at.lt.${cursor.updatedAt},and(updated_at.eq.${cursor.updatedAt},id.lt.${cursor.id})`);
   const { data, error } = await query.order("updated_at", { ascending: false }).order("id", { ascending: false }).limit(26);
@@ -776,7 +778,7 @@ async function ownerContentList(req: Request, requestId: string, deps: ContentAp
   const { user, token } = await deps.authenticate(req);
   await deps.requireOwnerAal2(user, token);
   const { data, error } = await deps.admin.from("content_posts")
-    .select("id,author_id,format,title,caption,alt_text,audience,status,moderation_status,is_official,created_at,updated_at,post_media_assets(id,media_kind,role,display_order,status,width,height,duration_seconds)")
+    .select("id,author_id,format,title,caption,alt_text,topics,audience,status,moderation_status,is_official,created_at,updated_at,post_media_assets(id,media_kind,role,display_order,status,width,height,duration_seconds)")
     .or("is_official.eq.true,status.eq.pending_review").order("created_at", { ascending: false }).limit(50);
   if (error) throw error;
   return deps.reply(req, 200, { posts: data ?? [] }, requestId);

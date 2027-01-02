@@ -18,8 +18,8 @@ type Profile = { username: string; display_name: string; account_kind: "test" | 
 type Media = { id: string; kind: "image" | "video" | "audio"; role: string; order: number; mime_type: string; width: number | null; height: number | null; duration_seconds: number | null; url: string };
 type Post = { id: string; format: Format; title: string | null; caption: string; alt_text: string | null; published_at: string; author: { username: string; display_name: string }; media: Media[] };
 type DraftAsset = { id: string; media_kind: string; role: string; display_order: number; status: string; expected_mime_type: string; expected_size_bytes: number; duration_seconds: number | null };
-type Draft = { id: string; format: Format; title: string | null; caption: string; alt_text: string | null; audience: "public" | "friends" | "only_me"; status: string; moderation_status: string; is_official: boolean; updated_at: string; post_media_assets: DraftAsset[] };
-type Composer = { format: Format; title: string; caption: string; altText: string; files: File[]; idempotencyKey: string; postId: string | null; existingAssets: DraftAsset[] };
+type Draft = { id: string; format: Format; title: string | null; caption: string; alt_text: string | null; topics?: string[]; audience: "public" | "friends" | "only_me"; status: string; moderation_status: string; is_official: boolean; updated_at: string; post_media_assets: DraftAsset[] };
+type Composer = { format: Format; title: string; caption: string; altText: string; topics: string; files: File[]; idempotencyKey: string; postId: string | null; existingAssets: DraftAsset[] };
 
 const MIME_ACCEPT: Record<Format, string> = {
   video: "video/mp4,video/quicktime,video/webm",
@@ -28,6 +28,12 @@ const MIME_ACCEPT: Record<Format, string> = {
   audio: "audio/mpeg,audio/mp4,audio/aac,audio/wav",
 };
 const FORMAT_LABEL: Record<Format, string> = { video: "Video", image: "Single image", carousel: "Image carousel", audio: "Audio" };
+function parseTopicText(value: string): string[] | null {
+  const raw = value.split(",").map((topic) => topic.normalize("NFKC").trim().toLowerCase().replace(/\s+/gu, " ")).filter(Boolean);
+  const topics = [...new Set(raw)];
+  return topics.length <= 10 && topics.every((topic) => topic.length >= 2 && topic.length <= 40
+    && /^[\p{L}\p{N}][\p{L}\p{N}_ -]{1,39}$/u.test(topic)) ? topics : null;
+}
 
 async function apiRequest<T>(path: string, session: Session, init: RequestInit = {}): Promise<T> {
   const response = await fetch(`${FAITHSCROLL_API}${path}`, {
@@ -161,11 +167,12 @@ export default function ContentFeed() {
       title: composer.title,
       caption: composer.caption,
       altText: composer.altText,
+      topics: composer.topics,
       postId: composer.postId,
     };
     const saved = saveCreatorDraftRecovery(storage, recoveryUserId, snapshot, savedAt);
     setLocalRecovery(saved ? { ...snapshot, savedAt } : null);
-  }, [recoveryUserId, composer?.format, composer?.title, composer?.caption, composer?.altText, composer?.postId]);
+  }, [recoveryUserId, composer?.format, composer?.title, composer?.caption, composer?.altText, composer?.topics, composer?.postId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -327,10 +334,12 @@ export default function ContentFeed() {
   const totalImageCount = (composer?.existingAssets.filter((asset) => asset.role === "image" && asset.status === "ready").length ?? 0) + fileCount;
   const canSaveDraft = Boolean(composer && !busy
     && (format !== "carousel" || totalImageCount === 0 || validCarouselFileCount(totalImageCount))
+    && parseTopicText(composer.topics) !== null
     && (format !== "audio" || composer.title.trim())
     && (!(["image", "carousel"] as Format[]).includes(format!) || composer.altText.trim()));
 
   const canSubmit = Boolean(composer && !busy && readyAssetCount + fileCount > 0
+    && parseTopicText(composer.topics) !== null
     && (format === "carousel" || readyAssetCount === 0 || fileCount === 0)
     && (format !== "carousel" || validCarouselFileCount(totalImageCount))
     && (format !== "audio" || composer.title.trim())
@@ -342,13 +351,13 @@ export default function ContentFeed() {
       return;
     }
     setError(""); setNotice("");
-    setComposer({ format: nextFormat, title: "", caption: "", altText: "", files: [], idempotencyKey: crypto.randomUUID(), postId: null, existingAssets: [] });
+    setComposer({ format: nextFormat, title: "", caption: "", altText: "", topics: "", files: [], idempotencyKey: crypto.randomUUID(), postId: null, existingAssets: [] });
   }
 
   function editDraft(draft: Draft) {
     if (!session || draft.is_official || !["draft", "uploading", "processing", "failed"].includes(draft.status)) return;
     setError(""); setNotice("");
-    setComposer({ format: draft.format, title: draft.title ?? "", caption: draft.caption, altText: draft.alt_text ?? "", files: [], idempotencyKey: crypto.randomUUID(), postId: draft.id, existingAssets: [...draft.post_media_assets].sort((a, b) => a.display_order - b.display_order) });
+    setComposer({ format: draft.format, title: draft.title ?? "", caption: draft.caption, altText: draft.alt_text ?? "", topics: (draft.topics ?? []).join(", "), files: [], idempotencyKey: crypto.randomUUID(), postId: draft.id, existingAssets: [...draft.post_media_assets].sort((a, b) => a.display_order - b.display_order) });
   }
 
   function restoreLocalComposer() {
@@ -365,6 +374,7 @@ export default function ContentFeed() {
       title: localRecovery.title,
       caption: localRecovery.caption,
       altText: localRecovery.altText,
+      topics: localRecovery.topics,
       files: [],
       idempotencyKey: crypto.randomUUID(),
       postId: linkedDraft?.id ?? null,
@@ -383,7 +393,7 @@ export default function ContentFeed() {
     if (!session || !composer || !canSaveDraft) return;
     setBusy(true); setError(""); setNotice("");
     try {
-      const body = JSON.stringify({ format: composer.format, title: composer.title.trim() || null, caption: composer.caption.trim(), alt_text: composer.altText.trim() || null, audience: "public", idempotency_key: composer.idempotencyKey });
+      const body = JSON.stringify({ format: composer.format, title: composer.title.trim() || null, caption: composer.caption.trim(), alt_text: composer.altText.trim() || null, topics: parseTopicText(composer.topics) ?? [], audience: "public", idempotency_key: composer.idempotencyKey });
       if (composer.postId) {
         await apiRequest(`/v1/content/posts/${composer.postId}`, session, { method: "PATCH", body });
       } else {
@@ -430,7 +440,7 @@ export default function ContentFeed() {
     if (!session || !composer || !canSubmit) return;
     setBusy(true); setError(""); setNotice(""); setProgress(0);
     try {
-      const body = JSON.stringify({ format: composer.format, title: composer.title.trim() || null, caption: composer.caption.trim(), alt_text: composer.altText.trim() || null, audience: "public", idempotency_key: composer.idempotencyKey });
+      const body = JSON.stringify({ format: composer.format, title: composer.title.trim() || null, caption: composer.caption.trim(), alt_text: composer.altText.trim() || null, topics: parseTopicText(composer.topics) ?? [], audience: "public", idempotency_key: composer.idempotencyKey });
       const postId = composer.postId ?? (await apiRequest<{ post: { id: string } }>("/v1/content/posts", session, { method: "POST", body })).post.id;
       if (composer.postId) await apiRequest(`/v1/content/posts/${postId}`, session, { method: "PATCH", body });
       setComposer((current) => current ? { ...current, postId } : current);
@@ -488,7 +498,7 @@ export default function ContentFeed() {
             {feed === "home" ? "Home" : feed === "following" ? "Following" : "Friends"}
           </Button>)}
         </nav>
-        <div className="fs-feed-heading"><div><p className="fs-eyebrow">{activeFeed.toUpperCase()} · TEST ACCOUNTS ONLY</p><h1>{activeFeed === "home" ? "Home feed" : activeFeed === "following" ? "Following feed" : "Friends feed"}</h1><p>{activeFeed === "home" ? "Public synthetic staging posts. No engagement totals are displayed." : activeFeed === "following" ? "Public posts from accepted follows; friends-only posts require a mutual follow." : "Public and friends-only posts from mutually accepted follows only."}</p></div><Button variant="outline" onClick={() => void refreshContent()} disabled={loading}><RefreshCw size={15}/> Refresh</Button></div>
+        <div className="fs-feed-heading"><div><p className="fs-eyebrow">{activeFeed.toUpperCase()} · TEST ACCOUNTS ONLY</p><h1>{activeFeed === "home" ? "Home feed" : activeFeed === "following" ? "Following feed" : "Friends feed"}</h1><p>{activeFeed === "home" ? "Public synthetic staging posts. No engagement totals are displayed." : activeFeed === "following" ? "Public posts from accepted follows; friends-only posts require a mutual follow." : "Public and friends-only posts from mutually accepted follows only."}</p></div><div className="flex flex-wrap gap-2"><a href="/search" className="rounded-md border px-3 py-2 text-sm font-medium">Search staging content</a><Button variant="outline" onClick={() => void refreshContent()} disabled={loading}><RefreshCw size={15}/> Refresh</Button></div></div>
         {error && <div className="fs-feed-alert" role="alert">{error}</div>}
         {notice && <div className="fs-feed-notice" role="status">{notice}</div>}
         {initialCreatorContentLoading && <p role="status" className="fs-muted" aria-live="polite">Loading your Creator Studio content…</p>}
@@ -504,13 +514,15 @@ export default function ContentFeed() {
             </div>
           </section>
           {localRecovery && !composer && <section className="fs-feed-notice" aria-label="Local draft recovery">
-            <p><strong>Unfinished editor text is available in this browser tab.</strong> Recovery is limited to this signed-in account and stores title, caption, format and alt text in session storage. Selected files and media bytes are not saved; files selected only in the previous tab must be chosen again.</p>
+            <p><strong>Unfinished editor text is available in this browser tab.</strong> Recovery is limited to this signed-in account and stores title, caption, topics, format and alt text in session storage. Selected files and media bytes are not saved; files selected only in the previous tab must be chosen again.</p>
             <div className="fs-format-actions"><Button variant="outline" onClick={restoreLocalComposer} disabled={loading || busy}>Restore editor text</Button><Button variant="outline" onClick={() => { const storage = getCreatorRecoveryStorage(); if (storage) clearCreatorDraftRecovery(storage, session.user.id); setLocalRecovery(null); }}>Discard local recovery</Button></div>
           </section>}
           {composer && <section className="fs-compose-card" aria-labelledby="compose-title">
             <div className="fs-compose-title"><div><p className="fs-eyebrow">{composer.postId ? "EDIT SAVED" : "NEW"} {FORMAT_LABEL[composer.format].toUpperCase()}</p><h2 id="compose-title">{composer.postId ? "Resume staging draft" : "Prepare a staging draft"}</h2></div><button className="fs-icon-button" type="button" aria-label="Close composer" onClick={() => !busy && setComposer(null)} disabled={busy}><X size={18}/></button></div>
             {composer.format === "audio" && <label className="fs-compose-field"><span>Audio title</span><input maxLength={160} value={composer.title} onChange={(e) => setComposer({ ...composer, title: e.target.value })}/></label>}
             <label className="fs-compose-field"><span>Caption</span><textarea maxLength={5000} rows={4} value={composer.caption} onChange={(e) => setComposer({ ...composer, caption: e.target.value })}/></label>
+            <label className="fs-compose-field"><span>Topics (optional; up to 10, comma-separated)</span><input maxLength={420} value={composer.topics} onChange={(e) => setComposer({ ...composer, topics: e.target.value })} placeholder="e.g. encouragement, Bible study" aria-describedby="composer-topics-help"/></label>
+            <p id="composer-topics-help" className="fs-small-note">Topics are explicit content metadata, not inferred from your profile. A topic is searchable only while a related post is currently visible to the viewer.</p>
             {(composer.format === "image" || composer.format === "carousel") && <label className="fs-compose-field"><span>Accessible image description</span><input maxLength={500} value={composer.altText} onChange={(e) => setComposer({ ...composer, altText: e.target.value })}/></label>}
             <p className="fs-audience-note"><LockKeyhole size={15}/> Audience: Public staging feed only. Friends and private audiences are unavailable until relationship privacy is tested and active.</p>
             <input ref={picker} className="fs-hidden-input" type="file" accept={MIME_ACCEPT[composer.format]} multiple={composer.format === "carousel"} onChange={pickFiles}/>

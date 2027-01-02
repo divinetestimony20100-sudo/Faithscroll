@@ -114,4 +114,17 @@ describe("content policy", () => {
     expect(canViewPublishedPost({ ...testPost, post_status: "draft" }, "author-1", "test", "active")).toBe(true);
     expect(canViewPublishedPost({ ...testPost, post_status: "removed" }, "author-1", "test", "active")).toBe(false);
   });
+
+  it("normalizes explicit draft topics and rejects invalid topic arrays", () => {
+    const base = { format: "video", caption: "synthetic", audience: "public" };
+    expect(parseDraftInput({ ...base, topics: ["  Ｂｉｂｌｅ   Study ", "bible study", "Prayer_101"] }))
+      .toMatchObject({ topics: ["bible study", "prayer_101"] });
+    expect(parseDraftInput({ ...base, topics: Array.from({ length: 11 }, (_, index) => `topic ${index}`) })).toBeNull();
+    expect(parseDraftInput({ ...base, topics: ["x"] })).toBeNull();
+    expect(parseDraftInput({ ...base, topics: ["x".repeat(41)] })).toBeNull();
+    expect(parseDraftInput({ ...base, topics: ["faith & hope"] })).toBeNull();
+    expect(parseDraftInput({ ...base, topics: [42] })).toBeNull();
+    expect(parseDraftInput({ ...base, topics: "faith" })).toBeNull();
+    expect(parseDraftInput(base)).toMatchObject({ topics: [] });
+  });
 });

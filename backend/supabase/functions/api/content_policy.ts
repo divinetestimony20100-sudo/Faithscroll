@@ -21,7 +21,21 @@ export type DraftInput = {
   audience: Audience;
   title: string | null;
   altText: string | null;
+  topics: string[];
 };
+
+export function parseContentTopics(value: unknown): string[] | null {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > 10) return null;
+  const topics: string[] = [];
+  for (const raw of value) {
+    if (typeof raw !== "string") return null;
+    const topic = raw.normalize("NFKC").trim().toLowerCase().replace(/\s+/gu, " ");
+    if (topic.length < 2 || topic.length > 40 || !/^[\p{L}\p{N}][\p{L}\p{N}_ -]{1,39}$/u.test(topic)) return null;
+    if (!topics.includes(topic)) topics.push(topic);
+  }
+  return topics;
+}
 
 export function parseDraftInput(value: unknown): DraftInput | null {
   if (!value || typeof value !== "object") return null;
@@ -31,10 +45,12 @@ export function parseDraftInput(value: unknown): DraftInput | null {
   if (typeof body.caption !== "string" || body.caption.length > 5000) return null;
   const title = body.title == null ? null : typeof body.title === "string" ? body.title.trim() : undefined;
   const altText = body.alt_text == null ? null : typeof body.alt_text === "string" ? body.alt_text.trim() : undefined;
+  const topics = parseContentTopics(body.topics);
   if (title === undefined || altText === undefined || (title?.length ?? 0) > 160 || (altText?.length ?? 0) > 500) return null;
+  if (!topics) return null;
   if (body.format === "audio" && !title) return null;
   if ((body.format === "image" || body.format === "carousel") && !altText) return null;
-  return { format: body.format as ContentFormat, caption: body.caption.trim(), audience: body.audience, title, altText };
+  return { format: body.format as ContentFormat, caption: body.caption.trim(), audience: body.audience, title, altText, topics };
 }
 
 export function validateMediaDescriptor(format: ContentFormat, role: MediaRole, mimeType: unknown, sizeBytes: unknown): string | null {

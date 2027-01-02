@@ -10,6 +10,7 @@ import { MobileFeedPanel } from "./src/components/MobileFeedPanel";
 import { MobileCreatorStudio } from "./src/components/MobileCreatorStudio";
 import { MobileStoriesExperience } from "./src/components/MobileStoriesExperience";
 import { MobilePlaylistsExperience } from "./src/components/MobilePlaylistsExperience";
+import { MobileSearchExperience } from "./src/components/MobileSearchExperience";
 
 WebBrowser.maybeCompleteAuthSession();
 type Screen = "login" | "register" | "recover" | "reset";
@@ -232,6 +233,7 @@ function App() {
       {profile?.status === "active" && profile.account_kind === "test" && <MobileFeedPanel session={session} accountKind={profile.account_kind} />}
       {profile?.status === "active" && profile.account_kind === "test" && <MobileStoriesExperience session={session} accountKind={profile.account_kind} />}
       {profile?.status === "active" && profile.account_kind === "test" && <MobilePlaylistsExperience session={session} accountKind={profile.account_kind} />}
+      {profile?.status === "active" && profile.account_kind === "test" && <MobileSearchExperience session={session} accountKind={profile.account_kind} />}
       {profile && profile.status !== "active" && <Text style={styles.muted}>Privacy and relationship controls are available only for active staging test accounts.</Text>}
       {button("Sign out", () => void logout())}</View> : <View style={styles.card}>
       {screen === "register" && <>{field("Display name", displayName, setDisplayName)}{field("Username", username, setUsername)}{field("Staging invite code", invite, setInvite)}</>}

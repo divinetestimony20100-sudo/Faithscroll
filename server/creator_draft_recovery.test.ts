@@ -17,6 +17,7 @@ const draft = {
   title: "Synthetic title",
   caption: "Synthetic caption",
   altText: "A synthetic test image",
+  topics: "encouragement, Bible study",
   postId: null,
 };
 
@@ -42,6 +43,7 @@ describe("Creator Studio local draft recovery", () => {
   it("rejects oversized or malformed data and removes corrupt stored snapshots", () => {
     const storage = new MemoryStorage();
     expect(saveCreatorDraftRecovery(storage, "synthetic-user", { ...draft, caption: "x".repeat(5001) })).toBe(false);
+    expect(saveCreatorDraftRecovery(storage, "synthetic-user", { ...draft, topics: "x".repeat(421) })).toBe(false);
     expect(storage.getItem(keyFor("synthetic-user"))).toBeNull();
     storage.setItem(keyFor("synthetic-user"), "{not-json");
     expect(readCreatorDraftRecovery(storage, "synthetic-user")).toBeNull();
@@ -51,11 +53,18 @@ describe("Creator Studio local draft recovery", () => {
   it("removes an empty new composer and supports explicit local clear", () => {
     const storage = new MemoryStorage();
     expect(saveCreatorDraftRecovery(storage, "synthetic-user", draft, 1)).toBe(true);
-    expect(saveCreatorDraftRecovery(storage, "synthetic-user", { ...draft, title: "", caption: "", altText: "" }, 2)).toBe(false);
+    expect(saveCreatorDraftRecovery(storage, "synthetic-user", { ...draft, title: "", caption: "", altText: "", topics: "" }, 2)).toBe(false);
     expect(readCreatorDraftRecovery(storage, "synthetic-user")).toBeNull();
     expect(saveCreatorDraftRecovery(storage, "synthetic-user", draft, 3)).toBe(true);
     clearCreatorDraftRecovery(storage, "synthetic-user");
     expect(readCreatorDraftRecovery(storage, "synthetic-user")).toBeNull();
+  });
+
+  it("restores pre-topic v1 snapshots without discarding other editor text", () => {
+    const storage = new MemoryStorage();
+    const { topics: _topics, ...legacyDraft } = draft;
+    storage.setItem(keyFor("synthetic-user"), JSON.stringify({ ...legacyDraft, savedAt: 77 }));
+    expect(readCreatorDraftRecovery(storage, "synthetic-user")).toEqual({ ...draft, topics: "", savedAt: 77 });
   });
 
   it("fails closed when storage is unavailable and rejects invalid user identifiers", () => {
