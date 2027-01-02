@@ -3,6 +3,7 @@ import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View
 import type { Session } from "@supabase/supabase-js";
 import { VideoView, useVideoPlayer } from "expo-video";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
+import { MobileFeedInteractions } from "./MobileFeedInteractions";
 import { FAITHSCROLL_API, SUPABASE_PUBLISHABLE_KEY } from "../lib/supabase";
 import { FeedRequestError, getMobileFeedPage, type FeedPost } from "../lib/feeds";
 import type { FeedKind } from "../../../shared/feed_contract";
@@ -122,6 +123,7 @@ export function MobileFeedPanel({ session, accountKind }: { session: Session; ac
       {post.format === "carousel" && <MobileImages uris={post.media.filter((item) => item.kind === "image" && item.role === "image").sort((a, b) => a.order - b.order).map((item) => item.url)} alt={post.alt_text ?? "Authorized carousel image"} />}
       {post.format === "video" && post.media.find((item) => item.kind === "video" && item.role === "primary") && <MobileVideo uri={post.media.find((item) => item.kind === "video" && item.role === "primary")!.url} />}
       {post.format === "audio" && post.media.find((item) => item.kind === "audio" && item.role === "primary") && <MobileAudio uri={post.media.find((item) => item.kind === "audio" && item.role === "primary")!.url} title={post.title ?? "Audio post"} artwork={post.media.find((item) => item.role === "artwork" || item.role === "poster")?.url} />}
+      <MobileFeedInteractions postId={post.id} session={session} accountKind={accountKind} />
     </View>)}
     {!loading && posts.length > 0 && cursor && <Pressable accessibilityRole="button" disabled={loadingMore || refreshing} onPress={() => void loadMore()} style={styles.moreButton}><Text style={styles.moreText}>{loadingMore ? "Loading…" : "Load more"}</Text></Pressable>}
   </View>;

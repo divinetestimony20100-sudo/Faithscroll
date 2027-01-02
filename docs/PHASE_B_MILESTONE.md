@@ -785,3 +785,27 @@ No shared Supabase project, real-user information, external browser, deployment,
 #### Next V5 priority
 
 After this stage is committed and pushed, continue with **comments and interactions** (V5 comments/reactions scope): inspect the existing comment flag and account/privacy/moderation contracts, then build the missing data model, server-authoritative routes, web and Android interactions, moderation/report/block behavior, and privacy-aware tests in the same disposable environment. Preserve legal hold and the rule against unnecessary feature abandonment; do not deploy or process real-user content.
+
+
+### Comments and interactions implementation checkpoint — 2027-01-02
+
+#### Implemented in the provisional candidate
+
+- Added `backend/supabase/migrations/0012_comments_interactions.sql` with service-role-only comments, post reactions, and append-only comment audit events. The migration leaves the global `comments` feature flag false and does not change `launch_control.legal_status`.
+- Added `backend/supabase/functions/api/comments_api.ts` and wired it through the candidate Edge router. User routes require an authenticated active synthetic test account, user-scoped rate limits, a currently visible published/approved synthetic post, and current profile/block/mute visibility. Friends-audience posts require mutual accepted follows. Comments also require both the global feature flag and the post's current `comments_enabled` value.
+- The API supports text comments up to 500 characters, direct replies to approved top-level comments, idempotency keys with conflicting-payload rejection, pending-review status, own-comment tombstones, one like or amen reaction per account/post, one creator pin per post, and Owner+AAL2 review queue/approve/reject/remove routes. Pin and moderation audit rows contain actor, target, action, request ID and server timestamp; they omit comment text.
+- Added web and Expo feed controls for like/amen, paginated comments, direct replies, truthful pending-review feedback, own-comment deletion, and creator pin/unpin. Both client implementations guard responses by post and current viewer session. Expo generates a UUID-shaped fallback idempotency key when native `crypto.randomUUID()` is unavailable.
+- Added a rollback-safe SQL verifier at `backend/supabase/tests/comments_interactions.integration.sql`. It checks RLS, direct client denial, service-role grants, table constraints, the one-pin index, the reaction primary key, flag restoration, and unchanged legal hold.
+
+#### Verification performed
+
+- Focused API tests: `pnpm exec vitest run server/comments_api.test.ts` passed — **1 file, 12 tests, 0 failures**.
+- Full suite: `pnpm test` passed — **25 files, 286 tests, 0 failures**.
+- Root `pnpm check` passed. Expo `pnpm --dir mobile_app exec tsc --noEmit` passed.
+- Production `pnpm build` passed. Existing `/api/platform/config.js` classic-script warning remains; largest client chunk was **491.91 kB**. Prettier checks for both new interaction components and `git diff --check` passed.
+- The bundled Supabase CLI reports Docker unavailable. Docker, Podman, `psql`, and a pinned Deno binary are unavailable in this environment. Therefore migration 0012, the SQL verifier, and the Edge runtime type check were not run. No rendered browser or Android-device test was run.
+
+#### Remaining V5 work and safeguards
+
+- This is a partial implementation. Comment reports, appeals, blocked-word/spam/offensive filters, richer moderation notices, creator-first conversation ranking, verified-comment elevation, GIF/sticker replies, and creator video replies remain unimplemented. The Owner review API has no Owner dashboard UI. Creator pin and moderation audit writes are sequential, not proven atomic under database failure or concurrency.
+- No shared Supabase project was accessed or changed. No deployment, telemetry, paid service, public launch, or real-user data processing occurred. Legal hold remains active, the candidate remains provisional, and no legal approval or production readiness is claimed.

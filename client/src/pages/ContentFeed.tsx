@@ -4,6 +4,7 @@ import type { Session } from "@supabase/supabase-js";
 import { ArrowLeft, ArrowRight, AudioLines, BookOpen, Film, ImagePlus, LoaderCircle, LockKeyhole, Plus, RefreshCw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PlaylistsExperience } from "@/components/PlaylistsExperience";
+import { FeedPostInteractions } from "@/components/FeedPostInteractions";
 import { FAITHSCROLL_API, supabase, SUPABASE_PUBLISHABLE_KEY } from "@/lib/supabase";
 import { validCarouselFileCount } from "@/lib/contentValidation";
 import { clearCreatorDraftRecovery, getCreatorRecoveryStorage, readCreatorDraftRecovery, saveCreatorDraftRecovery, type CreatorDraftRecovery } from "@/lib/creatorDraftRecovery";
@@ -93,7 +94,7 @@ function Carousel({ media, altText }: { media: Media[]; altText: string }) {
   </div>;
 }
 
-function FeedCard({ post }: { post: Post }) {
+function FeedCard({ post, session }: { post: Post; session: Session }) {
   const primary = post.media.filter((item) => item.role === "primary" || item.role === "image").sort((a, b) => a.order - b.order);
   const artwork = post.media.find((item) => item.role === "artwork" || item.role === "poster");
   return <article className="fs-post-card">
@@ -103,6 +104,7 @@ function FeedCard({ post }: { post: Post }) {
     {post.format === "video" && primary[0] && <div className="fs-video-frame"><video controls playsInline preload="metadata" poster={artwork?.url}><source src={primary[0].url} type={primary[0].mime_type} />Video playback is not supported by this browser.</video></div>}
     {post.format === "audio" && <div className="fs-audio-panel">{artwork && <img src={artwork.url} alt="" loading="lazy" />}<div><p className="fs-eyebrow">AUDIO</p><h2>{post.title ?? "Audio post"}</h2>{primary[0] ? <audio controls preload="none"><source src={primary[0].url} type={primary[0].mime_type} />Audio playback is not supported by this browser.</audio> : <p className="fs-muted">No playable audio is available.</p>}</div></div>}
     <div className="fs-post-copy">{post.format === "image" && post.alt_text && <p className="fs-alt-label">{post.alt_text}</p>}{post.caption && <p>{post.caption}</p>}</div>
+    <FeedPostInteractions postId={post.id} session={session} />
   </article>;
 }
 
@@ -590,7 +592,7 @@ export default function ContentFeed() {
           <div className="fs-feed-rule"><span>{activeFeed === "home" ? "Latest published content" : activeFeed === "following" ? "Latest posts from accounts you follow" : "Latest posts from friends"}</span></div>
           {loading && <p role="status" className="fs-muted">Loading server records…</p>}
           {!loading && posts.length === 0 && <section className="fs-empty"><BookOpen size={22}/><h2>{activeFeed === "home" ? "No published staging posts" : activeFeed === "following" ? "No posts from followed accounts" : "No posts from friends"}</h2><p>Only published, approved records passing server-side relationship, privacy, block, mute and media authorization checks can appear here.</p></section>}
-          {posts.map((post) => <FeedCard key={post.id} post={post}/>)}
+          {posts.map((post) => <FeedCard key={post.id} post={post} session={session}/>)}
           {cursor && <Button variant="outline" onClick={() => void loadMoreContent()} disabled={loading}>Load more</Button>}
         </>}
         {apiAvailable && <PlaylistsExperience session={session} />}

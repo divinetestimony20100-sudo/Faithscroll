@@ -8,6 +8,7 @@ import { handleProfileApi } from "./profile_api.ts";
 import { handleStoriesApi } from "./stories_api.ts";
 import { handlePlaylistsApi } from "./playlists_api.ts";
 import { handleSearchApi } from "./search_api.ts";
+import { handleCommentsApi } from "./comments_api.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -269,6 +270,15 @@ async function handle(req: Request): Promise<Response> {
     apiError: (status, code, message) => new ApiError(status, code, message),
   });
   if (profileResponse) return profileResponse;
+  const commentsResponse = await handleCommentsApi(req, path, method, requestId, {
+    admin,
+    authenticate,
+    enforceRateLimit,
+    requireOwnerAal2,
+    reply,
+    apiError: (status, code, message) => new ApiError(status, code, message),
+  });
+  if (commentsResponse) return commentsResponse;
   const contentResponse = await handleContentApi(req, path, method, requestId, {
     admin,
     authenticate,

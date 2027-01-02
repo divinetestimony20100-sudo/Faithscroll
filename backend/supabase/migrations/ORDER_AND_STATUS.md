@@ -1,6 +1,6 @@
 # Candidate migration chain: local ordering only
 
-All **11 migrations** below replayed in numeric dependency order in the disposable candidate-local Supabase stack. The local CLI ledger reports 0001–0011 applied. None has been applied to shared or hosted Supabase.
+Migrations **0001–0011** replayed in numeric dependency order in the disposable candidate-local Supabase stack. Migration 0012 is a new candidate-only comments/interactions stage and has not been replayed or database-verified. None has been applied to shared or hosted Supabase.
 
 1. `0001_foundation_identity_audit.sql` — Phase A source; defines profiles, audit foundation and `private.touch_updated_at()`. Locally replayed.
 2. `0002_governance_legal_hold.sql` — Phase A source; depends on the Phase A foundation and update helper. Locally replayed; the legal hold remains active.
@@ -13,7 +13,8 @@ All **11 migrations** below replayed in numeric dependency order in the disposab
 9. `0009_stories_workflow_completion.sql` — candidate-only Stories/Highlights workflow completion; locally replayed.
 10. `0010_playlists.sql` — candidate-only playlist schema and RPCs; locally replayed. The `playlists` feature flag is disabled outside disposable tests.
 11. `0011_unified_search.sql` — candidate-only privacy-aware search tags, indexes and service-role RPC; locally replayed. Search defaults to disabled and was restored to disabled after local SQL and browser verification.
+12. `0012_comments_interactions.sql` — new candidate-only service-role comments, reactions, pinning and append-only moderation-audit schema. The pre-existing `comments` feature flag remains seeded false; this migration does not alter legal status. The local rollback-safe verifier has not yet been run.
 
-The clean local reset/replay used `--no-seed`; the final CLI migration list showed 0001–0011 present in both local files and the local database ledger. `ORDER_AND_STATUS.md` itself is skipped because it is not a timestamped SQL migration. The search SQL integration verifier passed, leaving the search flag disabled and `legal_status=hold` unchanged.
+The prior clean local reset/replay used `--no-seed`; the final CLI migration list showed 0001–0011 present in both local files and the local database ledger. Migration 0012 is not part of that replay evidence. `ORDER_AND_STATUS.md` itself is skipped because it is not a timestamped SQL migration. The search SQL integration verifier passed, leaving the search flag disabled and `legal_status=hold` unchanged.
 
 This ledger is evidence for local application only. It does not establish migration provenance, canonical status, authorization to apply, or deployment to the Paris/shared project. Keep the candidate provisional, preserve the legal hold, and do not claim production readiness.
